@@ -1,3 +1,0 @@
-#include "Base.xcconfig"
-ARCHS = arm64
-SUPPORTED_PLATFORMS = iphoneos

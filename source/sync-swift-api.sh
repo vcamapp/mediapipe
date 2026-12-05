@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Copies the Swift API of the vision tasks from a patched upstream checkout
 # (apply-patches.sh) into Sources/MediaPipeTasksVision. Upstream builds it as
-# several Swift modules over per-library C modules; here it is one module over
-# the C API of MediaPipeTasksVisionC.xcframework, so the C imports become one
-# plain import (merged into one module, upstream's per-file package and private
-# access levels only raise warnings) and MEDIAPIPE_SINGLE_MODULE (Package.swift)
-# drops the inter-module imports.
+# several Swift modules over per-library C modules; here it is one Swift module
+# over the C API of MediaPipeTasksVisionC.xcframework:
+# - the C module imports become a plain `import MediaPipeTasksVisionC`: within
+#   one module, upstream's per-file access levels on that import conflict
+# - MEDIAPIPE_SINGLE_MODULE (Package.swift) drops the imports between
+#   upstream's modules
+# - every file is compiled for arm64 only, as the x86_64 slice of the
+#   framework is a link-only stub
 # The interactive segmenter is left out like in the static library (patch
-# 0004). The x86_64 slice of the framework is a link-only stub, so every file is
-# compiled for arm64 only.
+# 0004).
 set -euo pipefail
 
 usage="usage: $0 <mediapipe-src-dir>"

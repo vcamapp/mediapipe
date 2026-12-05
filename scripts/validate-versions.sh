@@ -10,7 +10,7 @@ tag="${1:-$PACKAGE_VERSION}"
   exit 1
 }
 
-package_url_version=$(grep -oE 'releases/download/[^/]+/MediaPipeTasksVision\.xcframework\.zip' "$root_dir/Package.swift" | cut -d/ -f3)
+package_url_version=$(grep -oE 'releases/download/[^/]+/MediaPipeTasksVisionC\.xcframework\.zip' "$root_dir/Package.swift" | cut -d/ -f3)
 [[ "$package_url_version" == "$PACKAGE_VERSION" ]] || {
   echo "Package.swift release URL version mismatch: $package_url_version" >&2
   exit 1
