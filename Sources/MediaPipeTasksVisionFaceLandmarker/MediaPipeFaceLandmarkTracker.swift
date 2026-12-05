@@ -14,7 +14,7 @@ final class MediaPipeFaceLandmarkTracker: FaceLandmarkTracking, @unchecked Senda
     private let lock = NSLock()
 
     init(configuration: FaceLandmarkTrackingConfiguration) throws {
-        let options = try FaceLandmarkerModel.makeOptions(
+        var options = try FaceLandmarkerModel.makeOptions(
             runningMode: .video,
             numberOfFaces: configuration.numberOfFaces,
             minimumDetectionConfidence: configuration.minimumDetectionConfidence,
@@ -23,7 +23,7 @@ final class MediaPipeFaceLandmarkTracker: FaceLandmarkTracking, @unchecked Senda
             outputsBlendShapes: configuration.outputsBlendShapes,
             outputsTransform: configuration.outputsTransform
         )
-        options.baseOptions.delegate = configuration.inferenceBackend == .gpu ? .GPU : .CPU
+        options.baseOptions.delegate = configuration.inferenceBackend == .gpu ? .gpu : .cpu
         // FP16 changes neither these models' output nor their per-frame cost,
         // so the task keeps full precision rather than inheriting whatever
         // another task left in the environment.
@@ -74,16 +74,14 @@ private extension [FaceBlendShape: Float] {
 
 private extension simd_float4x4 {
     init?(_ matrix: TransformMatrix) {
-        // `data` is an unbounded pointer, so the shape is checked before it is
-        // read. MediaPipe packs the matrix column by column, which is also how
-        // simd stores it; `TransformMatrix.valueAtRow(_:column:)` reads it as
-        // if it were row-major and is therefore not used here.
         guard matrix.rows == 4, matrix.columns == 4 else { return nil }
+        // Both `TransformMatrix.data` and simd store the matrix column by column.
+        let data = matrix.data
         self.init(columns: (
-            SIMD4(matrix.data[0], matrix.data[1], matrix.data[2], matrix.data[3]),
-            SIMD4(matrix.data[4], matrix.data[5], matrix.data[6], matrix.data[7]),
-            SIMD4(matrix.data[8], matrix.data[9], matrix.data[10], matrix.data[11]),
-            SIMD4(matrix.data[12], matrix.data[13], matrix.data[14], matrix.data[15])
+            SIMD4(data[0..<4]),
+            SIMD4(data[4..<8]),
+            SIMD4(data[8..<12]),
+            SIMD4(data[12..<16])
         ))
     }
 }

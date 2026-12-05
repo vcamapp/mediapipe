@@ -1,0 +1,57 @@
+diff --git a/mediapipe/tasks/cc/vision/face_landmarker/face_landmarker.cc b/mediapipe/tasks/cc/vision/face_landmarker/face_landmarker.cc
+index d87f347..6e47237 100644
+--- a/mediapipe/tasks/cc/vision/face_landmarker/face_landmarker.cc
++++ b/mediapipe/tasks/cc/vision/face_landmarker/face_landmarker.cc
+@@ -109,9 +109,13 @@ CalculatorGraphConfig CreateGraphConfig(
+ std::unique_ptr<FaceLandmarkerGraphOptionsProto>
+ ConvertFaceLandmarkerGraphOptionsProto(FaceLandmarkerOptions* options) {
+   auto options_proto = std::make_unique<FaceLandmarkerGraphOptionsProto>();
++  // VCam: TFLite (XNNPACK on the CPU, the Metal delegate on the GPU) instead of
++  // LiteRT. A GPU request on LiteRT fails to compile the models on Apple
++  // platforms, and the opt-in FP16 of the XNNPACK delegate only applies to
++  // TFLite.
+   auto base_options_proto = std::make_unique<tasks::core::proto::BaseOptions>(
+       tasks::core::ConvertBaseOptionsToProto(&(options->base_options),
+-                                             /*use_litert=*/true));
++                                             /*use_litert=*/false));
+   options_proto->mutable_base_options()->Swap(base_options_proto.get());
+   options_proto->mutable_base_options()->set_use_stream_mode(
+       options->running_mode != core::RunningMode::IMAGE);
+diff --git a/mediapipe/tasks/cc/vision/hand_landmarker/hand_landmarker.cc b/mediapipe/tasks/cc/vision/hand_landmarker/hand_landmarker.cc
+index d01a99f..52e3093 100644
+--- a/mediapipe/tasks/cc/vision/hand_landmarker/hand_landmarker.cc
++++ b/mediapipe/tasks/cc/vision/hand_landmarker/hand_landmarker.cc
+@@ -113,9 +113,13 @@ CalculatorGraphConfig CreateGraphConfig(
+ std::unique_ptr<HandLandmarkerGraphOptionsProto>
+ ConvertHandLandmarkerGraphOptionsProto(HandLandmarkerOptions* options) {
+   auto options_proto = std::make_unique<HandLandmarkerGraphOptionsProto>();
++  // VCam: TFLite (XNNPACK on the CPU, the Metal delegate on the GPU) instead of
++  // LiteRT. A GPU request on LiteRT fails to compile the models on Apple
++  // platforms, and the opt-in FP16 of the XNNPACK delegate only applies to
++  // TFLite.
+   auto base_options_proto = std::make_unique<tasks::core::proto::BaseOptions>(
+       tasks::core::ConvertBaseOptionsToProto(&(options->base_options),
+-                                             /*use_litert=*/true));
++                                             /*use_litert=*/false));
+   options_proto->mutable_base_options()->Swap(base_options_proto.get());
+   options_proto->mutable_base_options()->set_use_stream_mode(
+       options->running_mode != core::RunningMode::IMAGE);
+diff --git a/mediapipe/tasks/cc/vision/pose_landmarker/pose_landmarker.cc b/mediapipe/tasks/cc/vision/pose_landmarker/pose_landmarker.cc
+index ebb6907..f1e2676 100644
+--- a/mediapipe/tasks/cc/vision/pose_landmarker/pose_landmarker.cc
++++ b/mediapipe/tasks/cc/vision/pose_landmarker/pose_landmarker.cc
+@@ -116,9 +116,13 @@ CalculatorGraphConfig CreateGraphConfig(
+ std::unique_ptr<PoseLandmarkerGraphOptionsProto>
+ ConvertPoseLandmarkerGraphOptionsProto(PoseLandmarkerOptions* options) {
+   auto options_proto = std::make_unique<PoseLandmarkerGraphOptionsProto>();
++  // VCam: TFLite (XNNPACK on the CPU, the Metal delegate on the GPU) instead of
++  // LiteRT. A GPU request on LiteRT fails to compile the models on Apple
++  // platforms, and the opt-in FP16 of the XNNPACK delegate only applies to
++  // TFLite.
+   auto base_options_proto = std::make_unique<tasks::core::proto::BaseOptions>(
+       tasks::core::ConvertBaseOptionsToProto(&(options->base_options),
+-                                             /*use_litert=*/true));
++                                             /*use_litert=*/false));
+   options_proto->mutable_base_options()->Swap(base_options_proto.get());
+   options_proto->mutable_base_options()->set_use_stream_mode(
+       options->running_mode != core::RunningMode::IMAGE);

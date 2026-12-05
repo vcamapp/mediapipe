@@ -48,7 +48,7 @@ jobs:
           name: "MediaPipe Tasks Vision ${{ github.ref_name }}"
           body_path: .build-artifacts/release-notes.md
           files: |
-            .build-artifacts/MediaPipeTasksVision.xcframework.zip
+            .build-artifacts/MediaPipeTasksVisionC.xcframework.zip
             .build-artifacts/metadata/build-metadata.json
             .build-artifacts/THIRD_PARTY_NOTICES.txt
           fail_on_unmatched_files: true
@@ -84,7 +84,7 @@ jobs:
       - name: Pin the package checksum
         run: |
           checksum=$(head -1 .build-artifacts/checksums.txt)
-          sed -i '' -E "s|releases/download/[^/]+/MediaPipeTasksVision\.xcframework\.zip|releases/download/${{ inputs.version }}/MediaPipeTasksVision.xcframework.zip|" Package.swift
+          sed -i '' -E "s|releases/download/[^/]+/MediaPipeTasksVisionC\.xcframework\.zip|releases/download/${{ inputs.version }}/MediaPipeTasksVisionC.xcframework.zip|" Package.swift
           sed -i '' -E "s|checksum: \"[0-9a-f]+\"|checksum: \"$checksum\"|" Package.swift
       - run: ./scripts/validate-versions.sh "${{ inputs.version }}"
       - name: Commit, tag, and push
@@ -100,7 +100,7 @@ jobs:
           name: "MediaPipe Tasks Vision ${{ inputs.version }}"
           body_path: .build-artifacts/release-notes.md
           files: |
-            .build-artifacts/MediaPipeTasksVision.xcframework.zip
+            .build-artifacts/MediaPipeTasksVisionC.xcframework.zip
             .build-artifacts/metadata/build-metadata.json
             .build-artifacts/THIRD_PARTY_NOTICES.txt
           fail_on_unmatched_files: true

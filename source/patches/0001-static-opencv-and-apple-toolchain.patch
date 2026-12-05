@@ -33,10 +33,10 @@ index 5055a7f..3582b9a 100644
 +apple_cc_configure = use_extension("@build_bazel_apple_support//crosstool:setup.bzl", "apple_cc_configure_extension")
 +use_repo(apple_cc_configure, "local_config_apple_cc")
 diff --git a/WORKSPACE b/WORKSPACE
-index ce5c5c9..9706ad0 100644
+index c9d9f20..a0b31e2 100644
 --- a/WORKSPACE
 +++ b/WORKSPACE
-@@ -546,10 +546,10 @@ new_local_repository(
+@@ -556,10 +556,10 @@ new_local_repository(
  new_local_repository(
      name = "macos_opencv",
      build_file = "@//third_party:opencv_macos.BUILD",
@@ -52,10 +52,10 @@ index ce5c5c9..9706ad0 100644
  
  new_local_repository(
 diff --git a/mediapipe/calculators/tensor/BUILD b/mediapipe/calculators/tensor/BUILD
-index cb77417..f831cd8 100644
+index 41b4761..07bdacd 100644
 --- a/mediapipe/calculators/tensor/BUILD
 +++ b/mediapipe/calculators/tensor/BUILD
-@@ -876,6 +876,7 @@ cc_library(
+@@ -883,6 +883,7 @@ cc_library(
          "@com_google_absl//absl/algorithm:container",
          "@com_google_absl//absl/base:core_headers",
          "@com_google_absl//absl/base:nullability",
@@ -64,7 +64,7 @@ index cb77417..f831cd8 100644
          "@com_google_absl//absl/log",
          "@com_google_absl//absl/log:absl_log",
 diff --git a/mediapipe/calculators/tensor/inference_runner_litert.cc b/mediapipe/calculators/tensor/inference_runner_litert.cc
-index f55aeb7..fa2f99f 100644
+index 4b36254..85e863a 100644
 --- a/mediapipe/calculators/tensor/inference_runner_litert.cc
 +++ b/mediapipe/calculators/tensor/inference_runner_litert.cc
 @@ -22,6 +22,7 @@

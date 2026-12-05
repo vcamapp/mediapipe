@@ -2,7 +2,7 @@
 set -euo pipefail
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$root_dir/scripts/lib/models.sh"
-resources="$root_dir/.build-artifacts/smoke-test-resources"
+resources="$root_dir/smoke-test/Resources"
 
 # <file name>|<source URL>|<sha256>
 IMAGES=(

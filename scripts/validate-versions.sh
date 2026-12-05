@@ -54,9 +54,9 @@ grep -Fq "\"mediaPipeVersion\":\"$MEDIAPIPE_VERSION\"" "$metadata" || {
   exit 1
 }
 
-xcframework="$root_dir/.build-artifacts/MediaPipeTasksVision.xcframework"
-for plist in "$xcframework"/ios-*/MediaPipeTasksVision.framework/Info.plist \
-             "$xcframework"/macos-*/MediaPipeTasksVision.framework/Versions/A/Resources/Info.plist; do
+xcframework="$root_dir/.build-artifacts/MediaPipeTasksVisionC.xcframework"
+for plist in "$xcframework"/ios-*/MediaPipeTasksVisionC.framework/Info.plist \
+             "$xcframework"/macos-*/MediaPipeTasksVisionC.framework/Versions/A/Resources/Info.plist; do
   version=$(plutil -extract CFBundleShortVersionString raw -o - "$plist")
   [[ "$version" == "$PACKAGE_VERSION" ]] || {
     echo "Framework version mismatch: $version ($plist)" >&2

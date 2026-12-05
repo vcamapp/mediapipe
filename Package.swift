@@ -4,12 +4,12 @@ import PackageDescription
 // Set MEDIAPIPE_XCFRAMEWORK_PATH (relative to the package root) to build
 // against a locally built XCFramework instead of the released binary;
 // scripts/smoke-test.sh uses this to validate unreleased artifacts.
-let mediaPipeTasksVision: Target = if let path = Context.environment["MEDIAPIPE_XCFRAMEWORK_PATH"], !path.isEmpty {
-    .binaryTarget(name: "MediaPipeTasksVision", path: path)
+let mediaPipeTasksVisionC: Target = if let path = Context.environment["MEDIAPIPE_XCFRAMEWORK_PATH"], !path.isEmpty {
+    .binaryTarget(name: "MediaPipeTasksVisionC", path: path)
 } else {
     .binaryTarget(
-        name: "MediaPipeTasksVision",
-        url: "https://github.com/vcamapp/mediapipe/releases/download/0.0.16/MediaPipeTasksVision.xcframework.zip",
+        name: "MediaPipeTasksVisionC",
+        url: "https://github.com/vcamapp/mediapipe/releases/download/0.0.16/MediaPipeTasksVisionC.xcframework.zip",
         checksum: "a8ab6958e7e6a14fd22df96aef0e531367e6f7f3a3d9b256938656215297b67b"
     )
 }
@@ -33,7 +33,13 @@ let package = Package(
         )
     ],
     targets: [
-        mediaPipeTasksVision,
+        mediaPipeTasksVisionC,
+        // Upstream's Swift API over the C API, copied by source/sync-swift-api.sh.
+        .target(
+            name: "MediaPipeTasksVision",
+            dependencies: ["MediaPipeTasksVisionC"],
+            swiftSettings: [.define("MEDIAPIPE_SINGLE_MODULE")]
+        ),
         .target(name: "MediaPipeTasksVisionSupport"),
         .target(
             name: "MediaPipeTasksVisionHandLandmarker",
@@ -64,3 +70,14 @@ let package = Package(
         )
     ]
 )
+
+// Inference on real images on every slice, run by scripts/smoke-test.sh once
+// scripts/prepare-smoke-test.sh has downloaded the models and images.
+if Context.environment["MEDIAPIPE_SMOKE_TESTS"] == "1" {
+    package.targets.append(.testTarget(
+        name: "MediaPipeSmokeTests",
+        dependencies: ["MediaPipeTasksVision"],
+        path: "smoke-test",
+        resources: [.copy("Resources")]
+    ))
+}

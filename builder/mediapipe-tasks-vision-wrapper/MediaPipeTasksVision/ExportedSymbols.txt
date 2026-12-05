@@ -1,8 +1,0 @@
-# Only the MPP* Objective-C API is exported. The statically linked C++
-# (MediaPipe, Abseil, Protobuf, OpenCV) stays internal, so it cannot clash with
-# other copies of those libraries in the app.
-_OBJC_CLASS_$_MPP[A-Z]*
-_OBJC_METACLASS_$_MPP[A-Z]*
-_MPP[A-Z]*
-_MediaPipeTasksVisionVersionNumber
-_MediaPipeTasksVisionVersionString

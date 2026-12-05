@@ -33,14 +33,15 @@ public enum PoseLandmarkerModel {
         }
     }
 
+#if arch(arm64)
     public static func makeOptions(
-        runningMode: RunningMode,
+        runningMode: VisionRunningMode,
         numberOfPoses: Int = 1,
         minimumDetectionConfidence: Float = 0.5,
         minimumPresenceConfidence: Float = 0.5,
         minimumTrackingConfidence: Float = 0.5
     ) throws -> PoseLandmarkerOptions {
-        let options = PoseLandmarkerOptions()
+        var options = PoseLandmarkerOptions()
         options.baseOptions.modelAssetPath = try url.path
         options.runningMode = runningMode
         options.numPoses = numberOfPoses
@@ -49,6 +50,7 @@ public enum PoseLandmarkerModel {
         options.minTrackingConfidence = minimumTrackingConfidence
         return options
     }
+#endif
 
     public static func metadata() throws -> PoseLandmarkerModelMetadata {
         try JSONDecoder().decode(

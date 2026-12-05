@@ -33,14 +33,15 @@ public enum HandLandmarkerModel {
         }
     }
 
+#if arch(arm64)
     public static func makeOptions(
-        runningMode: RunningMode,
+        runningMode: VisionRunningMode,
         numberOfHands: Int = 2,
         minimumDetectionConfidence: Float = 0.5,
         minimumPresenceConfidence: Float = 0.5,
         minimumTrackingConfidence: Float = 0.5
     ) throws -> HandLandmarkerOptions {
-        let options = HandLandmarkerOptions()
+        var options = HandLandmarkerOptions()
         options.baseOptions.modelAssetPath = try url.path
         options.runningMode = runningMode
         options.numHands = numberOfHands
@@ -49,6 +50,7 @@ public enum HandLandmarkerModel {
         options.minTrackingConfidence = minimumTrackingConfidence
         return options
     }
+#endif
 
     public static func metadata() throws -> HandLandmarkerModelMetadata {
         try JSONDecoder().decode(

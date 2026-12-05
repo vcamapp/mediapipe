@@ -1,8 +1,8 @@
 diff --git a/WORKSPACE b/WORKSPACE
-index 9706ad0..7ede45c 100644
+index a0b31e2..560321a 100644
 --- a/WORKSPACE
 +++ b/WORKSPACE
-@@ -273,6 +273,8 @@ http_archive(
+@@ -283,6 +283,8 @@ http_archive(
          "@//third_party:org_tensorflow_combine_cc_tests_link_extra_lib.diff",
          # Works around b/564636414
          "@//third_party:org_tensorflow_xla_llvm_url.diff",

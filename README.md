@@ -5,7 +5,8 @@ An unofficial Swift Package Manager distribution of [Google MediaPipe Tasks Visi
 The package provides:
 
 - `MediaPipeTasksVision`
-  - MediaPipe Tasks Vision XCFramework
+  - MediaPipe's Swift API for the vision tasks over the MediaPipe Tasks C API
+    XCFramework
 - `MediaPipeTasksVisionHandLandmarker`
   - The standard Hand Landmarker model and helpers for creating `HandLandmarkerOptions`
 - `MediaPipeTasksVisionPoseLandmarker`
@@ -101,15 +102,17 @@ func detectHands(in pixelBuffer: CVPixelBuffer) throws -> HandLandmarkerResult {
 
 ### Live stream mode
 
-Set the delegate before creating the `HandLandmarker`.
+Set the result handler before creating the `HandLandmarker`.
 
 ```swift
-let options = try HandLandmarkerModel.makeOptions(
+var options = try HandLandmarkerModel.makeOptions(
     runningMode: .liveStream,
     numberOfHands: 2
 )
 
-options.handLandmarkerLiveStreamDelegate = delegate
+options.liveStreamResultHandler = { result, timestampInMilliseconds in
+    // Called on a serial queue with each frame's result or error.
+}
 
 let handLandmarker = try HandLandmarker(options: options)
 ```
@@ -123,7 +126,9 @@ try handLandmarker.detectAsync(
 )
 ```
 
-When using `CVPixelBuffer` or `CMSampleBuffer`, the underlying pixel format must be `kCVPixelFormatType_32BGRA`.
+When using `CVPixelBuffer` or `CMSampleBuffer`, the underlying pixel format must be `kCVPixelFormatType_32BGRA`
+(or `kCVPixelFormatType_OneComponent32Float`). An IOSurface-backed BGRA buffer,
+such as a camera frame, enters the graph without being copied.
 
 ### Access the bundled model
 
@@ -132,10 +137,11 @@ The model URL can be obtained directly when custom options are needed:
 ```swift
 let modelURL = try HandLandmarkerModel.url
 
-let options = HandLandmarkerOptions()
-options.baseOptions.modelAssetPath = modelURL.path
-options.runningMode = .video
-options.numHands = 2
+let options = HandLandmarkerOptions(
+    baseOptions: BaseOptions(modelAssetPath: modelURL.path),
+    runningMode: .video,
+    numHands: 2
+)
 ```
 
 Model metadata is also available:
@@ -169,7 +175,7 @@ let poseLandmarker = try PoseLandmarker(options: options)
 
 Frames are supplied exactly like the Hand Landmarker: `MPImage(pixelBuffer:)`
 on both platforms, `MPImage(uiImage:)` on iOS, and `detectAsync` with a
-delegate in live stream mode.
+result handler in live stream mode.
 
 ### Pose tracking without MediaPipe types
 
@@ -249,10 +255,11 @@ model file:
 ```swift
 import MediaPipeTasksVision
 
-let options = HandLandmarkerOptions()
-options.baseOptions.modelAssetPath = modelURL.path
-options.runningMode = .image
-options.numHands = 2
+let options = HandLandmarkerOptions(
+    baseOptions: BaseOptions(modelAssetPath: modelURL.path),
+    runningMode: .image,
+    numHands: 2
+)
 
 let handLandmarker = try HandLandmarker(options: options)
 ```
@@ -283,11 +290,13 @@ for hand in result.hands {
 
 ## How the binaries are built
 
-Every slice (iOS device, iOS simulator, macOS) is built from upstream
-MediaPipe sources plus the patches in [`source/`](source/README.md), with
-OpenCV statically linked. Google ships no macOS binaries, and building iOS
-from the same sources lets camera frames (BGRA `CVPixelBuffer`s) enter the
-graph without the CPU copies of the official binaries.
+Every slice (iOS device, iOS simulator, macOS) of the C API framework is
+built from upstream MediaPipe sources plus the patches in
+[`source/`](source/README.md), with OpenCV statically linked, and the Swift
+API is upstream's, patched the same way and compiled from source by the
+package. Google ships no macOS binaries, and building iOS from the same
+sources lets camera frames (BGRA `CVPixelBuffer`s) enter the graph without the
+CPU copies of the official binaries.
 
 ## macOS notes
 
@@ -300,15 +309,17 @@ graph without the CPU copies of the official binaries.
   speed nor drift from it and stays in full precision.
 - Pose segmentation masks are unavailable: the mask branch of the graph uses
   shaders that the macOS OpenGL context (2.1) rejects, so `PoseLandmarker` is
-  only created with `shouldOutputSegmentationMasks = false`.
+  only created with `outputSegmentationMasks = false`.
+- `MPImage(uiImage:)` is unavailable; `MPImage.orientation` is an
+  `MPImageOrientation` with the cases and raw values of
+  `UIImage.Orientation` (a type alias of it on iOS).
 
 ### Intel Macs and Rosetta (x86_64)
 
 The macOS framework is universal so that universal apps can link and launch
 everywhere, but only the arm64 slice contains MediaPipe. The x86_64 slice is
-a link-only stub: every class exists for the linker and dyld, task
-initializers report an error, and any other use raises
-`MPPUnsupportedArchitectureException`.
+a link-only stub, and the `MediaPipeTasksVision` API is compiled for arm64
+only.
 
 Check `MediaPipeHandTrackingSupport.isAvailable` (or, when using the raw
 APIs, guard with `#if arch(arm64)`) before creating MediaPipe objects. The

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Builds MediaPipeTasksVision_static.a for one platform (arm64, GPU-enabled:
-# XNNPACK CPU + Metal delegate) + flattened public headers from a patched
-# google-ai-edge/mediapipe checkout at the pinned MEDIAPIPE_VERSION.
+# Builds MediaPipeTasksVision_static.a (the vision C API) for one platform
+# (arm64, GPU-enabled: XNNPACK CPU + Metal delegate) + its public C headers
+# from a patched google-ai-edge/mediapipe checkout at the pinned
+# MEDIAPIPE_VERSION.
 #
 # Prerequisites:
 #   - bazelisk (it picks the Bazel version from upstream's .bazelversion)
@@ -46,7 +47,7 @@ case "$platform" in
     ;;
   *) echo "$usage" >&2; exit 1 ;;
 esac
-umbrella="//mediapipe/tasks/ios:MediaPipeTasksVision_static"
+umbrella="//mediapipe/tasks/c:MediaPipeTasksVisionC_static"
 
 cd "$src_dir"
 mkdir -p "$out_dir"
@@ -102,15 +103,37 @@ done < "$out_dir/static_libs_abs.txt"
 libtool -static -no_warning_for_no_symbols \
   -o "$out_dir/MediaPipeTasksVision_static.a" -filelist "$out_dir/static_libs_abs.txt"
 
-# 5. Collect the flattened public headers of the Vision framework via the
-#    filegroup that patch 0004 adds next to the framework definition.
-hdrs_target="//mediapipe/tasks/ios:MediaPipeTasksVision_static_hdrs"
-bazelisk build "${flags[@]}" "$hdrs_target"
-mkdir -p "$out_dir/Headers"
-bazelisk cquery "${flags[@]}" "$hdrs_target" --output=files 2>/dev/null \
-  | while read -r header; do cp "$header" "$out_dir/Headers/"; done
+# 5. Collect the public C headers of the umbrella: the C API of the core,
+#    components and vision tasks, without the C++ headers next to them
+#    (converters, test utilities, internal helpers) and the interactive
+#    segmenter that patch 0004 leaves out. They keep their layout below
+#    mediapipe/tasks/c, and their includes of each other become relative so
+#    that they resolve inside a framework's Headers directory as well.
+rm -rf "$out_dir/Headers"
+find mediapipe/tasks/c/core mediapipe/tasks/c/components mediapipe/tasks/c/vision -name '*.h' \
+  ! -name '*_converter.h' ! -name '*test*' ! -name '*_util.h' ! -name '*_internal.h' \
+  ! -name 'result_callback.h' ! -path '*/interactive_segmenter/*' | sort \
+  | while read -r header; do
+      relative="${header#mediapipe/tasks/c/}"
+      mkdir -p "$out_dir/Headers/$(dirname "$relative")"
+      up=$(dirname "$relative" | sed -E 's#[^/]+#..#g')
+      sed -E "s#^(\#include \")mediapipe/tasks/c/#\1$up/#" "$header" > "$out_dir/Headers/$relative"
+    done
+if grep -rlE '#include "(absl|mediapipe)/' "$out_dir/Headers"; then
+  echo "The public headers above include C++ headers." >&2
+  exit 1
+fi
+# The umbrella header of the framework module (see the wrapper's module.modulemap).
+{
+  echo '#ifndef MEDIAPIPE_TASKS_VISION_C_H_'
+  echo '#define MEDIAPIPE_TASKS_VISION_C_H_'
+  echo
+  (cd "$out_dir/Headers" && find . -name '*.h' | sed 's#^\./##' | sort | sed 's/.*/#include "&"/')
+  echo
+  echo '#endif  // MEDIAPIPE_TASKS_VISION_C_H_'
+} > "$out_dir/Headers/MediaPipeTasksVisionC.h"
 
-# 6. Sanity checks. The required-class list lives in config/versions.env,
+# 6. Sanity checks. The required-symbol list lives in config/versions.env,
 #    shared with scripts/validate.sh.
 lipo -archs "$out_dir/MediaPipeTasksVision_static.a" | grep -q arm64
 # A member built for another platform (e.g. a mislinked OpenCV prefix) links
@@ -118,7 +141,7 @@ lipo -archs "$out_dir/MediaPipeTasksVision_static.a" | grep -q arm64
 platforms=$(otool -lv "$out_dir/MediaPipeTasksVision_static.a" | awk '/cmd LC_BUILD_VERSION/ {getline; getline; print $2}' | sort -u | xargs)
 [[ "$platforms" == "$build_platform" ]] || { echo "unexpected build platforms: $platforms (want $build_platform)" >&2; exit 1; }
 symbols=$(nm -gU "$out_dir/MediaPipeTasksVision_static.a" 2>/dev/null)
-for sym in $REQUIRED_OBJC_CLASSES; do
-  grep -q "OBJC_CLASS.._${sym}\$" <<< "$symbols" || { echo "missing symbol: $sym" >&2; exit 1; }
+for sym in $REQUIRED_C_SYMBOLS; do
+  grep -q " _${sym}\$" <<< "$symbols" || { echo "missing symbol: $sym" >&2; exit 1; }
 done
 echo "OK: $out_dir/MediaPipeTasksVision_static.a + Headers/"

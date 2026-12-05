@@ -33,8 +33,9 @@ public enum FaceLandmarkerModel {
         }
     }
 
+#if arch(arm64)
     public static func makeOptions(
-        runningMode: RunningMode,
+        runningMode: VisionRunningMode,
         numberOfFaces: Int = 1,
         minimumDetectionConfidence: Float = 0.5,
         minimumPresenceConfidence: Float = 0.5,
@@ -42,7 +43,7 @@ public enum FaceLandmarkerModel {
         outputsBlendShapes: Bool = true,
         outputsTransform: Bool = false
     ) throws -> FaceLandmarkerOptions {
-        let options = FaceLandmarkerOptions()
+        var options = FaceLandmarkerOptions()
         options.baseOptions.modelAssetPath = try url.path
         options.runningMode = runningMode
         options.numFaces = numberOfFaces
@@ -53,6 +54,7 @@ public enum FaceLandmarkerModel {
         options.outputFacialTransformationMatrixes = outputsTransform
         return options
     }
+#endif
 
     public static func metadata() throws -> FaceLandmarkerModelMetadata {
         try JSONDecoder().decode(

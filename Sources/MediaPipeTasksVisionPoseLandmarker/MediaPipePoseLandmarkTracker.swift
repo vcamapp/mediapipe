@@ -13,14 +13,14 @@ final class MediaPipePoseLandmarkTracker: PoseLandmarkTracking, @unchecked Senda
     private let lock = NSLock()
 
     init(configuration: PoseLandmarkTrackingConfiguration) throws {
-        let options = try PoseLandmarkerModel.makeOptions(
+        var options = try PoseLandmarkerModel.makeOptions(
             runningMode: .video,
             numberOfPoses: configuration.numberOfPoses,
             minimumDetectionConfidence: configuration.minimumDetectionConfidence,
             minimumPresenceConfidence: configuration.minimumPresenceConfidence,
             minimumTrackingConfidence: configuration.minimumTrackingConfidence
         )
-        options.baseOptions.delegate = configuration.inferenceBackend == .gpu ? .GPU : .CPU
+        options.baseOptions.delegate = configuration.inferenceBackend == .gpu ? .gpu : .cpu
         // Segmentation masks stay off: the graph then skips its mask branch,
         // whose calculators cannot run on the macOS OpenGL context.
         options.outputSegmentationMasks = false
@@ -54,7 +54,7 @@ private extension PoseLandmarkResult {
                 worldLandmarks: result.worldLandmarks.indices.contains(index)
                     ? result.worldLandmarks[index].map { SIMD3($0.x, $0.y, $0.z) }
                     : [],
-                visibilities: result.landmarks[index].map { $0.visibility?.floatValue ?? 0 }
+                visibilities: result.landmarks[index].map { $0.visibility ?? 0 }
             )
         })
     }

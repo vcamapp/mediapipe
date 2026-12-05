@@ -1,0 +1,4 @@
+framework module MediaPipeTasksVisionC {
+  umbrella header "MediaPipeTasksVisionC.h"
+  export *
+}

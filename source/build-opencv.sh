@@ -4,8 +4,8 @@
 # by a new_local_repository in the patched MediaPipe WORKSPACE (see
 # build-static-lib.sh, which links it into the checkout).
 #
-# The OpenCV version must match the headers the ObjC layer is compiled
-# against (ODR/ABI hazard otherwise); it defaults to OPENCV_VERSION from
+# The OpenCV version must match the headers MediaPipe is compiled against
+# (ODR/ABI hazard otherwise); it defaults to OPENCV_VERSION from
 # config/versions.env and can be overridden via the environment.
 set -euo pipefail
 

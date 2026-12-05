@@ -1,5 +1,100 @@
+diff --git a/mediapipe/tasks/c/vision/core/BUILD b/mediapipe/tasks/c/vision/core/BUILD
+index e2ab91c..4106651 100644
+--- a/mediapipe/tasks/c/vision/core/BUILD
++++ b/mediapipe/tasks/c/vision/core/BUILD
+@@ -37,6 +37,7 @@ IMAGE_DEPS = [
+     "//mediapipe/framework/deps:file_helpers",
+     "//mediapipe/framework/formats:image",
+     "//mediapipe/framework/formats:image_frame",
++    "//mediapipe/gpu:gpu_buffer_format",
+     "//mediapipe/tasks/c/core:common",
+     "//mediapipe/tasks/c/core:mp_status",
+     "//mediapipe/tasks/c/core:mp_status_converter",
+diff --git a/mediapipe/tasks/c/vision/core/image.cc b/mediapipe/tasks/c/vision/core/image.cc
+index 2f63778..d301151 100644
+--- a/mediapipe/tasks/c/vision/core/image.cc
++++ b/mediapipe/tasks/c/vision/core/image.cc
+@@ -30,6 +30,7 @@
+ #include "mediapipe/framework/deps/file_helpers.h"
+ #include "mediapipe/framework/formats/image.h"
+ #include "mediapipe/framework/formats/image_frame.h"
++#include "mediapipe/gpu/gpu_buffer_format.h"
+ #include "mediapipe/tasks/c/core/mp_status.h"
+ #include "mediapipe/tasks/c/core/mp_status_converter.h"
+ #include "mediapipe/tasks/c/vision/core/image_frame_util.h"
+@@ -420,6 +421,37 @@ MP_EXPORT MpStatus MpImageCreateFromFile(const char* file_name, MpImagePtr* out,
+   return kMpOk;
+ }
+ 
++#ifdef __APPLE__
++// VCam: upstream copies a BGRA pixel buffer into an `ImageFrame` on the CPU
++// (channel permutation and unpremultiplied alpha), and the graph's
++// `ImageCloneCalculator` then copies it back into a fresh `CVPixelBuffer` to
++// upload it; for an opaque camera frame that round trip is ~40% of the task's
++// CPU time and changes nothing (unpremultiplying alpha 255 is the identity).
++MP_EXPORT MpStatus MpImageCreateFromCVPixelBuffer(CVPixelBufferRef pixel_buffer,
++                                                  MpImagePtr* out,
++                                                  char** error_msg) {
++#if !MEDIAPIPE_DISABLE_GPU && MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
++  if (pixel_buffer == nullptr ||
++      CVPixelBufferGetPixelFormatType(pixel_buffer) !=
++          kCVPixelFormatType_32BGRA ||
++      CVPixelBufferGetIOSurface(pixel_buffer) == nullptr) {
++    return HandleStatus(
++        absl::InvalidArgumentError(
++            "Expected an IOSurface-backed 32BGRA CVPixelBuffer."),
++        error_msg);
++  }
++  auto mp_image = std::make_unique<MpImageInternal>();
++  mp_image->image = Image(pixel_buffer);
++  *out = mp_image.release();
++  return kMpOk;
++#else
++  return HandleStatus(
++      absl::UnimplementedError("GPU buffers are not supported in this build."),
++      error_msg);
++#endif  // !MEDIAPIPE_DISABLE_GPU && MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
++}
++#endif  // __APPLE__
++
+ MP_EXPORT MpStatus MpImageCreateFromImageFrame(MpImagePtr image,
+                                                MpImagePtr* out,
+                                                char** error_ms) {
+diff --git a/mediapipe/tasks/c/vision/core/image.h b/mediapipe/tasks/c/vision/core/image.h
+index b530481..e436628 100644
+--- a/mediapipe/tasks/c/vision/core/image.h
++++ b/mediapipe/tasks/c/vision/core/image.h
+@@ -19,6 +19,10 @@
+ 
+ #include "mediapipe/tasks/c/core/mp_status.h"
+ 
++#ifdef __APPLE__
++#include <CoreVideo/CoreVideo.h>
++#endif  // __APPLE__
++
+ #ifndef MP_EXPORT
+ #if defined(_MSC_VER)
+ #define MP_EXPORT __declspec(dllexport)
+@@ -106,6 +110,17 @@ MP_EXPORT MpStatus MpImageCreateFromImageFrame(MpImagePtr image,
+                                                MpImagePtr* out,
+                                                char** error_msg);
+ 
++#ifdef __APPLE__
++// VCam: creates an MpImage that wraps an IOSurface-backed 32BGRA pixel buffer
++// as a GPU buffer, without copying it. The graph reads the buffer on the CPU or
++// uploads it to the GPU itself. The image retains the pixel buffer. Returns
++// kMpInvalidArgument for any other pixel buffer, and kMpUnimplemented when GPU
++// support is compiled out; use MpImageCreateFromUint8Data for those.
++MP_EXPORT MpStatus MpImageCreateFromCVPixelBuffer(CVPixelBufferRef pixel_buffer,
++                                                  MpImagePtr* out,
++                                                  char** error_msg);
++#endif  // __APPLE__
++
+ // Creates an MpImage from a file.
+ //
+ // If successful, returns MP_OK and sets `out` to a new Image. You must free
 diff --git a/mediapipe/tasks/cc/vision/hand_landmarker/hand_landmarker.cc b/mediapipe/tasks/cc/vision/hand_landmarker/hand_landmarker.cc
-index 8c5aa21..67fc68a 100644
+index 8c5aa21..d01a99f 100644
 --- a/mediapipe/tasks/cc/vision/hand_landmarker/hand_landmarker.cc
 +++ b/mediapipe/tasks/cc/vision/hand_landmarker/hand_landmarker.cc
 @@ -49,6 +49,15 @@ namespace hand_landmarker {
@@ -7,7 +102,7 @@ index 8c5aa21..67fc68a 100644
  namespace {
  
 +// VCam: on Apple platforms a GPU image wraps an IOSurface-backed CVPixelBuffer
-+// (see `-[MPPImage mpImageWithError:]`), which the graph reads on the CPU or
++// (see `MpImageCreateFromCVPixelBuffer`), which the graph reads on the CPU or
 +// uploads to the GPU itself, so the task accepts it on either delegate.
 +#if !MEDIAPIPE_DISABLE_GPU && MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
 +constexpr bool kAcceptsGpuImages = true;
@@ -46,15 +141,15 @@ index 8c5aa21..67fc68a 100644
          absl::StatusCode::kInvalidArgument,
          absl::StrCat("GPU input images are currently not supported."),
 diff --git a/mediapipe/tasks/cc/vision/pose_landmarker/pose_landmarker.cc b/mediapipe/tasks/cc/vision/pose_landmarker/pose_landmarker.cc
-index e5866fd..d85e7c4 100644
+index 713a227..ebb6907 100644
 --- a/mediapipe/tasks/cc/vision/pose_landmarker/pose_landmarker.cc
 +++ b/mediapipe/tasks/cc/vision/pose_landmarker/pose_landmarker.cc
-@@ -49,6 +49,15 @@ namespace pose_landmarker {
+@@ -50,6 +50,15 @@ namespace pose_landmarker {
  
  namespace {
  
 +// VCam: on Apple platforms a GPU image wraps an IOSurface-backed CVPixelBuffer
-+// (see `-[MPPImage mpImageWithError:]`), which the graph reads on the CPU or
++// (see `MpImageCreateFromCVPixelBuffer`), which the graph reads on the CPU or
 +// uploads to the GPU itself, so the task accepts it on either delegate.
 +#if !MEDIAPIPE_DISABLE_GPU && MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
 +constexpr bool kAcceptsGpuImages = true;
@@ -65,7 +160,7 @@ index e5866fd..d85e7c4 100644
  using PoseLandmarkerGraphOptionsProto = ::mediapipe::tasks::vision::
      pose_landmarker::proto::PoseLandmarkerGraphOptions;
  
-@@ -211,7 +220,7 @@ absl::StatusOr<std::unique_ptr<PoseLandmarker>> PoseLandmarker::Create(
+@@ -220,7 +229,7 @@ absl::StatusOr<std::unique_ptr<PoseLandmarker>> PoseLandmarker::Create(
  absl::StatusOr<PoseLandmarkerResult> PoseLandmarker::Detect(
      mediapipe::Image image,
      std::optional<core::ImageProcessingOptions> image_processing_options) {
@@ -74,7 +169,7 @@ index e5866fd..d85e7c4 100644
      return CreateStatusWithPayload(
          absl::StatusCode::kInvalidArgument,
          "GPU input images are currently not supported.",
-@@ -248,7 +257,7 @@ absl::StatusOr<PoseLandmarkerResult> PoseLandmarker::Detect(
+@@ -257,7 +266,7 @@ absl::StatusOr<PoseLandmarkerResult> PoseLandmarker::Detect(
  absl::StatusOr<PoseLandmarkerResult> PoseLandmarker::DetectForVideo(
      mediapipe::Image image, int64_t timestamp_ms,
      std::optional<core::ImageProcessingOptions> image_processing_options) {
@@ -82,8 +177,8 @@ index e5866fd..d85e7c4 100644
 +  if (image.UsesGpu() && !kAcceptsGpuImages) {
      return CreateStatusWithPayload(
          absl::StatusCode::kInvalidArgument,
-         absl::StrCat("GPU input images are currently not supported."),
-@@ -288,7 +297,7 @@ absl::StatusOr<PoseLandmarkerResult> PoseLandmarker::DetectForVideo(
+         "GPU input images are currently not supported.",
+@@ -297,7 +306,7 @@ absl::StatusOr<PoseLandmarkerResult> PoseLandmarker::DetectForVideo(
  absl::Status PoseLandmarker::DetectAsync(
      mediapipe::Image image, int64_t timestamp_ms,
      std::optional<core::ImageProcessingOptions> image_processing_options) {
@@ -91,77 +186,24 @@ index e5866fd..d85e7c4 100644
 +  if (image.UsesGpu() && !kAcceptsGpuImages) {
      return CreateStatusWithPayload(
          absl::StatusCode::kInvalidArgument,
-         absl::StrCat("GPU input images are currently not supported."),
-diff --git a/mediapipe/tasks/ios/vision/core/utils/BUILD b/mediapipe/tasks/ios/vision/core/utils/BUILD
-index cb979df..d1323d3 100644
---- a/mediapipe/tasks/ios/vision/core/utils/BUILD
-+++ b/mediapipe/tasks/ios/vision/core/utils/BUILD
-@@ -18,6 +18,7 @@ objc_library(
-         "//mediapipe/framework/formats:image",
-         "//mediapipe/framework/formats:image_format_cc_proto",
-         "//mediapipe/framework/formats:image_frame",
-+        "//mediapipe/gpu:gpu_buffer_format",
-         "//mediapipe/tasks/c/vision/core:image",
-         "//mediapipe/tasks/c/vision/core:image_frame_util",
-         "//mediapipe/tasks/ios/common:MPPCommon",
-@@ -26,6 +27,7 @@ objc_library(
-         "//third_party/apple_frameworks:Accelerate",
-         "//third_party/apple_frameworks:CoreGraphics",
-         "//third_party/apple_frameworks:CoreImage",
-+        "//third_party/apple_frameworks:CoreMedia",
-         "//third_party/apple_frameworks:CoreVideo",
-         "//third_party/apple_frameworks:Foundation",
-     ],
-diff --git a/mediapipe/tasks/ios/vision/core/utils/sources/MPPImage+Utils.mm b/mediapipe/tasks/ios/vision/core/utils/sources/MPPImage+Utils.mm
-index 8ba6f74..b44e724 100644
---- a/mediapipe/tasks/ios/vision/core/utils/sources/MPPImage+Utils.mm
-+++ b/mediapipe/tasks/ios/vision/core/utils/sources/MPPImage+Utils.mm
-@@ -20,12 +20,14 @@
- #import <Accelerate/Accelerate.h>
- #import <CoreGraphics/CoreGraphics.h>
- #import <CoreImage/CoreImage.h>
-+#import <CoreMedia/CoreMedia.h>
- #import <CoreVideo/CoreVideo.h>
+         "GPU input images are currently not supported.",
+diff --git a/mediapipe/tasks/ios/vision/core/sources/MPImage.swift b/mediapipe/tasks/ios/vision/core/sources/MPImage.swift
+index 1e6d640..393cf4e 100644
+--- a/mediapipe/tasks/ios/vision/core/sources/MPImage.swift
++++ b/mediapipe/tasks/ios/vision/core/sources/MPImage.swift
+@@ -325,6 +325,15 @@ public final class MPImage: @unchecked Sendable {
+     let stride = CVPixelBufferGetBytesPerRow(pixelBuffer)
+     let format = CVPixelBufferGetPixelFormatType(pixelBuffer)
  
- #include <cstdint>
- #include <memory>
- 
- #include "mediapipe/framework/formats/image_format.pb.h"
-+#include "mediapipe/gpu/gpu_buffer_format.h"
- #include "mediapipe/tasks/c/vision/core/image.h"
- #include "mediapipe/tasks/c/vision/core/image_frame_util.h"
- 
-@@ -782,7 +784,33 @@ - (nullable UIImage *)toUIImageWithError:(NSError **)error {
- }
- #endif  // __has_include(<UIKit/UIKit.h>)
- 
-+// VCam: a BGRA `CVPixelBuffer` goes into the graph as a `GpuBuffer` wrapping the
-+// buffer itself instead of being copied into an `ImageFrame`. The copy permutes
-+// the channels and unpremultiplies the alpha on the CPU, and the graph's
-+// `ImageCloneCalculator` then copies it back into a fresh `CVPixelBuffer` to
-+// upload it; for an opaque camera frame that is ~40% of the task's CPU time
-+// spent on a round trip that changes nothing (unpremultiplying alpha 255 is the
-+// identity). The pixel buffer must be IOSurface-backed, as camera frames and
-+// pool buffers created with `kCVPixelBufferIOSurfacePropertiesKey` are. Other
-+// pixel formats keep the `ImageFrame` path.
- - (nullable MpImagePtr)mpImageWithError:(NSError **)error {
-+#if !MEDIAPIPE_DISABLE_GPU && MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
-+  CVPixelBufferRef pixelBuffer = nullptr;
-+  switch (self.imageSourceType) {
-+    case MPPImageSourceTypePixelBuffer:
-+      pixelBuffer = self.pixelBuffer;
-+      break;
-+    case MPPImageSourceTypeSampleBuffer:
-+      pixelBuffer = CMSampleBufferGetImageBuffer(self.sampleBuffer);
-+      break;
-+    default:
-+      break;
-+  }
-+  if (pixelBuffer && CVPixelBufferGetPixelFormatType(pixelBuffer) == kCVPixelFormatType_32BGRA &&
-+      CVPixelBufferGetIOSurface(pixelBuffer)) {
-+    return new MpImageInternal{.image = mediapipe::Image(pixelBuffer)};
-+  }
-+#endif  // !MEDIAPIPE_DISABLE_GPU && MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
-   std::unique_ptr<ImageFrame> imageFrame = [self imageFrameWithError:error];
-   if (!imageFrame) {
-     return nullptr;
++    // VCam: an IOSurface-backed BGRA buffer is handed to the graph as it is (see
++    // `MpImageCreateFromCVPixelBuffer`) instead of being copied into RGBA below.
++    if format == kCVPixelFormatType_32BGRA, CVPixelBufferGetIOSurface(pixelBuffer) != nil {
++      var cImage: MpImagePtr?
++      if MpImageCreateFromCVPixelBuffer(pixelBuffer, &cImage, nil) == kMpOk, let cImage {
++        return cImage
++      }
++    }
++
+     guard CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly) == kCVReturnSuccess else {
+       throw TasksError.internalError("Failed to lock CVPixelBuffer base address.")
+     }

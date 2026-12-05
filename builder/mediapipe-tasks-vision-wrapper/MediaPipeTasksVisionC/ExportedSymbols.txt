@@ -1,0 +1,6 @@
+# Only the Mp* C API is exported. The statically linked C++ (MediaPipe,
+# Abseil, Protobuf, OpenCV) stays internal, so it cannot clash with other
+# copies of those libraries in the app.
+_Mp[A-Z]*
+_MediaPipeTasksVisionCVersionNumber
+_MediaPipeTasksVisionCVersionString

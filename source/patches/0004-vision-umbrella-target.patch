@@ -1,100 +1,30 @@
-diff --git a/mediapipe/tasks/ios/BUILD b/mediapipe/tasks/ios/BUILD
-index 548c9f5..805f904 100644
---- a/mediapipe/tasks/ios/BUILD
-+++ b/mediapipe/tasks/ios/BUILD
-@@ -465,3 +465,104 @@ mediapipe_static_xcframework(
-     # built as static libraries and force loaded.
-     deps = MEDIAPIPE_TASKS_COMMON_DEPS,
+diff --git a/mediapipe/tasks/c/BUILD b/mediapipe/tasks/c/BUILD
+index 439d416..6116184 100644
+--- a/mediapipe/tasks/c/BUILD
++++ b/mediapipe/tasks/c/BUILD
+@@ -216,3 +216,34 @@ alias(
+     }),
+     visibility = ["//visibility:public"],
  )
 +
 +
-+# Umbrella library with the complete MediaPipe Tasks Vision Objective-C API for
-+# the static builds (macOS, iOS device and iOS simulator). Task graphs,
-+# calculators and TFLite (XNNPACK + Metal delegate) are included transitively.
-+# A distributable single static archive is produced by combining the
-+# transitive static libraries of this target with libtool (see build script).
-+# Since MediaPipe 1.0.0 GpuBuffer is CVPixelBuffer-backed on every Apple
-+# platform, so the GPU path works on macOS too.
++# VCam: umbrella over the vision C API for the static builds (macOS, iOS device
++# and iOS simulator). Task graphs, calculators and TFLite (XNNPACK + Metal
++# delegate) are included transitively; the build script combines the
++# transitive static libraries of this target into a single archive with
++# libtool. The interactive segmenter has no implementation upstream (header
++# only) and is left out.
 +#   bazel build -c opt --config=darwin_arm64 --apple_generate_dsym=false \
-+#     //mediapipe/tasks/ios:MediaPipeTasksVision_static
-+objc_library(
-+    name = "MediaPipeTasksVision_static",
++#     //mediapipe/tasks/c:MediaPipeTasksVisionC_static
++cc_library(
++    name = "MediaPipeTasksVisionC_static",
 +    tags = ["manual"],
-+    deps = [
-+        ":OpenCV",
-+        "//mediapipe/tasks/ios/vision/face_detector:MPPFaceDetector",
-+        "//mediapipe/tasks/ios/vision/face_landmarker:MPPFaceLandmarker",
-+        "//mediapipe/tasks/ios/vision/gesture_recognizer:MPPGestureRecognizer",
-+        "//mediapipe/tasks/ios/vision/hand_landmarker:MPPHandLandmarker",
-+        "//mediapipe/tasks/ios/vision/holistic_landmarker:MPPHolisticLandmarker",
-+        "//mediapipe/tasks/ios/vision/image_classifier:MPPImageClassifier",
-+        "//mediapipe/tasks/ios/vision/image_embedder:MPPImageEmbedder",
-+        "//mediapipe/tasks/ios/vision/image_segmenter:MPPImageSegmenter",
-+        "//mediapipe/tasks/ios/vision/interactive_segmenter_legacy:MPPInteractiveSegmenterLegacy",
-+        "//mediapipe/tasks/ios/vision/object_detector:MPPObjectDetector",
-+        "//mediapipe/tasks/ios/vision/pose_landmarker:MPPPoseLandmarker",
-+    ],
-+)
-+
-+
-+# Public headers of the Vision framework as a plain filegroup, so the static
-+# packaging can locate them with `bazel cquery --output=files` instead of
-+# parsing this file.
-+filegroup(
-+    name = "MediaPipeTasksVision_static_hdrs",
-+    srcs = [
-+        ":MPPBaseOptions.h",
-+        ":MPPCategory.h",
-+        ":MPPClassificationResult.h",
-+        ":MPPClassifierOptions.h",
-+        ":MPPDetection.h",
-+        ":MPPEmbedding.h",
-+        ":MPPEmbeddingResult.h",
-+        ":MPPLandmark.h",
-+        ":MPPRegionOfInterest.h",
-+        ":MPPConnection.h",
-+        ":MPPCommon.h",
-+        ":MPPTaskOptions.h",
-+        ":MPPTaskPart.h",
-+        ":MPPTaskResult.h",
-+        ":MPPImage.h",
-+        ":MPPMask.h",
-+        ":MPPCoreRunningMode.h",
-+        ":MPPRunningMode.h",
-+        ":MPPFaceDetector.h",
-+        ":MPPFaceDetectorOptions.h",
-+        ":MPPFaceDetectorResult.h",
-+        ":MPPFaceLandmarker.h",
-+        ":MPPFaceLandmarkerOptions.h",
-+        ":MPPFaceLandmarkerResult.h",
-+        ":MPPImageClassifier.h",
-+        ":MPPImageClassifierOptions.h",
-+        ":MPPImageClassifierResult.h",
-+        ":MPPImageEmbedder.h",
-+        ":MPPImageEmbedderOptions.h",
-+        ":MPPImageEmbedderResult.h",
-+        ":MPPImageSegmenter.h",
-+        ":MPPImageSegmenterOptions.h",
-+        ":MPPImageSegmenterResult.h",
-+        ":MPPInteractiveSegmenterLegacy.h",
-+        ":MPPInteractiveSegmenterLegacyOptions.h",
-+        ":MPPInteractiveSegmenterLegacyResult.h",
-+        ":MPPHandLandmarker.h",
-+        ":MPPHandLandmarkerOptions.h",
-+        ":MPPHandLandmarkerResult.h",
-+        ":MPPHolisticLandmarker.h",
-+        ":MPPHolisticLandmarkerOptions.h",
-+        ":MPPHolisticLandmarkerResult.h",
-+        ":MPPGestureRecognizer.h",
-+        ":MPPGestureRecognizerOptions.h",
-+        ":MPPGestureRecognizerResult.h",
-+        ":MPPObjectDetector.h",
-+        ":MPPObjectDetectorOptions.h",
-+        ":MPPObjectDetectorResult.h",
-+        ":MPPPoseLandmarker.h",
-+        ":MPPPoseLandmarkerOptions.h",
-+        ":MPPPoseLandmarkerResult.h",
-+    ],
++    visibility = ["//visibility:public"],
++    deps = MEDIAPIPE_TASKS_C_CORE_DEPS + [
++        dep
++        for dep in MEDIAPIPE_TASKS_C_VISION_DEPS
++        if dep != "//mediapipe/tasks/c/vision/interactive_segmenter:interactive_segmenter_hdr"
++    ] + ["//mediapipe/tasks/ios:OpenCV"],
 +)
 +
 +# Linking this throwaway dylib forces Bazel to materialize every transitive
@@ -102,8 +32,8 @@ index 548c9f5..805f904 100644
 +# fails fast on missing or unresolved symbols. The static packaging builds it
 +# before combining the archives with libtool.
 +cc_binary(
-+    name = "MediaPipeTasksVision_static_link_check",
++    name = "MediaPipeTasksVisionC_static_link_check",
 +    linkshared = True,
 +    tags = ["manual"],
-+    deps = [":MediaPipeTasksVision_static"],
++    deps = [":MediaPipeTasksVisionC_static"],
 +)

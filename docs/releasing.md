@@ -8,7 +8,7 @@ The `static-*` prereleases are internal build inputs only.
    on the `static-<MEDIAPIPE_VERSION>` prerelease — internal inputs to the
    package build, produced from source (see [`../source/README.md`](../source/README.md)).
    Not consumed by package users.
-2. **The package itself** (`MediaPipeTasksVision.xcframework.zip`, containing
+2. **The package itself** (`MediaPipeTasksVisionC.xcframework.zip`, containing
    the iOS device/simulator slices and the universal macOS slice — arm64
    implementation plus the x86_64 link-only stub from `builder/x86_64-stub`)
    on the `<PACKAGE_VERSION>` release — what `Package.swift` points at.
@@ -36,7 +36,9 @@ fallback builds are ephemeral and must not be committed.
    published for the tag are kept as-is (pass `overwrite=true` to replace
    them, which re-pins). If a job warned that the generated headers differ,
    replace `source/Headers/` with the `Headers/` from its workflow artifact
-   and commit.
+   and commit; if it warned that the Swift API differs, run
+   `source/sync-swift-api.sh` on a patched checkout and commit
+   `Sources/MediaPipeTasksVision`.
 2. The bot's pin commit does not trigger workflows itself; the next push (or
    the release workflow) exercises the fast download path.
 

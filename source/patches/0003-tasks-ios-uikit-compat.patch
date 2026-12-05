@@ -1,404 +1,197 @@
-diff --git a/mediapipe/tasks/ios/components/containers/BUILD b/mediapipe/tasks/ios/components/containers/BUILD
-index bcfa6ad..002a4bf 100644
---- a/mediapipe/tasks/ios/components/containers/BUILD
-+++ b/mediapipe/tasks/ios/components/containers/BUILD
-@@ -67,8 +67,10 @@ objc_library(
-     deps = [
-         ":MPPCategory",
-         "//third_party/apple_frameworks:Foundation",
--        "//third_party/apple_frameworks:UIKit",
--    ],
-+    ] + select({
-+        "//mediapipe:macos": ["//third_party/apple_frameworks:CoreGraphics"],
-+        "//conditions:default": ["//third_party/apple_frameworks:UIKit"],
-+    }),
- )
+diff --git a/mediapipe/tasks/ios/vision/core/sources/MPImage+Mask.swift b/mediapipe/tasks/ios/vision/core/sources/MPImage+Mask.swift
+index f8eda8a..b75ab2e 100644
+--- a/mediapipe/tasks/ios/vision/core/sources/MPImage+Mask.swift
++++ b/mediapipe/tasks/ios/vision/core/sources/MPImage+Mask.swift
+@@ -14,7 +14,6 @@
  
- objc_library(
-diff --git a/mediapipe/tasks/ios/components/containers/sources/MPPDetection.h b/mediapipe/tasks/ios/components/containers/sources/MPPDetection.h
-index 0aaad19..2240a06 100644
---- a/mediapipe/tasks/ios/components/containers/sources/MPPDetection.h
-+++ b/mediapipe/tasks/ios/components/containers/sources/MPPDetection.h
-@@ -13,7 +13,7 @@
- // limitations under the License.
+ import Accelerate
+ import CoreVideo
+-import UIKit
+ package import third_party_mediapipe_tasks_c_core_mp_status
+ package import third_party_mediapipe_tasks_c_vision_core_image
  
- #import <Foundation/Foundation.h>
--#import <UIKit/UIKit.h>
-+#import <CoreGraphics/CoreGraphics.h>
- #import "mediapipe/tasks/ios/components/containers/sources/MPPCategory.h"
- 
- NS_ASSUME_NONNULL_BEGIN
-diff --git a/mediapipe/tasks/ios/vision/core/BUILD b/mediapipe/tasks/ios/vision/core/BUILD
-index d21e8dc..ef4b2b1 100644
---- a/mediapipe/tasks/ios/vision/core/BUILD
-+++ b/mediapipe/tasks/ios/vision/core/BUILD
-@@ -39,8 +39,10 @@ objc_library(
-         "//third_party/apple_frameworks:CoreMedia",
-         "//third_party/apple_frameworks:CoreVideo",
-         "//third_party/apple_frameworks:Foundation",
--        "//third_party/apple_frameworks:UIKit",
--    ],
-+    ] + select({
-+        "//mediapipe:macos": ["//third_party/apple_frameworks:CoreGraphics"],
-+        "//conditions:default": ["//third_party/apple_frameworks:UIKit"],
-+    }),
- )
- 
- objc_library(
-@@ -74,8 +76,10 @@ objc_library(
-         "//mediapipe/tasks/ios/vision/core/utils:MPPImageUtils",
-         "//third_party/apple_frameworks:CoreGraphics",
-         "//third_party/apple_frameworks:Foundation",
--        "//third_party/apple_frameworks:UIKit",
--    ],
-+    ] + select({
-+        "//mediapipe:macos": [],
-+        "//conditions:default": ["//third_party/apple_frameworks:UIKit"],
-+    }),
- )
- 
- objc_library(
-diff --git a/mediapipe/tasks/ios/vision/core/sources/MPPImage.h b/mediapipe/tasks/ios/vision/core/sources/MPPImage.h
-index 0e819cb..d06b996 100644
---- a/mediapipe/tasks/ios/vision/core/sources/MPPImage.h
-+++ b/mediapipe/tasks/ios/vision/core/sources/MPPImage.h
-@@ -16,7 +16,46 @@
- 
- #import <CoreMedia/CoreMedia.h>
- #import <CoreVideo/CoreVideo.h>
-+#if __has_include(<UIKit/UIKit.h>)
- #import <UIKit/UIKit.h>
+@@ -25,7 +24,7 @@ package import third_party_mediapipe_tasks_c_vision_core_image
+ extension MPImage {
+   /// Creates a `OneComponent32Float` `CVPixelBuffer`-backed `MPImage` from a C `MpImagePtr` mask
+   /// in `VEC32F1` or `SRGBA` format (extracting channel 0 normalized to `0.0...1.0`).
+-  package convenience init(cMaskImage: MpImagePtr, orientation: UIImage.Orientation) throws {
++  package convenience init(cMaskImage: MpImagePtr, orientation: MPImageOrientation) throws {
+     let width = Int(MpImageGetWidth(cMaskImage))
+     let height = Int(MpImageGetHeight(cMaskImage))
+     let (pixelCount, pixelOverflow) = width.multipliedReportingOverflow(by: height)
+diff --git a/mediapipe/tasks/ios/vision/core/sources/MPImage.swift b/mediapipe/tasks/ios/vision/core/sources/MPImage.swift
+index 8806de4..1e6d640 100644
+--- a/mediapipe/tasks/ios/vision/core/sources/MPImage.swift
++++ b/mediapipe/tasks/ios/vision/core/sources/MPImage.swift
+@@ -17,7 +17,9 @@ import CoreGraphics
+ import CoreMedia
+ import CoreVideo
+ import Foundation
+-import UIKit
++#if canImport(UIKit)
++  import UIKit
 +#endif
-+
-+#if __has_include(<UIKit/UIKit.h>)
-+/**
-+ * The display orientation of an image. On platforms with UIKit this is an alias of
-+ * `UIImage.Orientation` so that the public API is source and binary compatible with the
-+ * official iOS distribution. On platforms without UIKit (macOS) an equivalent enum with
-+ * identical raw values is provided.
-+ */
-+typedef UIImageOrientation MPPImageOrientation;
-+
-+static const MPPImageOrientation MPPImageOrientationUp = UIImageOrientationUp;
-+static const MPPImageOrientation MPPImageOrientationDown = UIImageOrientationDown;
-+static const MPPImageOrientation MPPImageOrientationLeft = UIImageOrientationLeft;
-+static const MPPImageOrientation MPPImageOrientationRight = UIImageOrientationRight;
-+static const MPPImageOrientation MPPImageOrientationUpMirrored = UIImageOrientationUpMirrored;
-+static const MPPImageOrientation MPPImageOrientationDownMirrored = UIImageOrientationDownMirrored;
-+static const MPPImageOrientation MPPImageOrientationLeftMirrored = UIImageOrientationLeftMirrored;
-+static const MPPImageOrientation MPPImageOrientationRightMirrored =
-+    UIImageOrientationRightMirrored;
-+#else
-+#import <CoreGraphics/CoreGraphics.h>
-+
-+/**
-+ * The display orientation of an image. Mirrors the cases and raw values of
-+ * `UIImage.Orientation` on platforms where UIKit is unavailable (macOS).
-+ */
-+typedef NS_ENUM(NSInteger, MPPImageOrientation) {
-+  MPPImageOrientationUp,
-+  MPPImageOrientationDown,
-+  MPPImageOrientationLeft,
-+  MPPImageOrientationRight,
-+  MPPImageOrientationUpMirrored,
-+  MPPImageOrientationDownMirrored,
-+  MPPImageOrientationLeftMirrored,
-+  MPPImageOrientationRightMirrored,
-+} NS_SWIFT_NAME(MPImageOrientation);
-+#endif  // __has_include(<UIKit/UIKit.h>)
+ package import third_party_mediapipe_tasks_c_core_mp_status
+ package import third_party_mediapipe_tasks_c_vision_core_image
  
- NS_ASSUME_NONNULL_BEGIN
- 
-@@ -46,13 +85,15 @@ NS_SWIFT_NAME(MPImage)
-  * and is set to any orientation other than `UIImage.Orientation.up`, inference will be performed on
-  * a rotated copy of the image according to the orientation.
-  */
--@property(nonatomic, readonly) UIImageOrientation orientation;
-+@property(nonatomic, readonly) MPPImageOrientation orientation;
- 
- /** The type of the image source. */
- @property(nonatomic, readonly) MPPImageSourceType imageSourceType;
- 
-+#if __has_include(<UIKit/UIKit.h>)
- /** The source image. `nil` if `imageSourceType` is not `.image`. */
- @property(nonatomic, readonly, nullable) UIImage *image;
-+#endif  // __has_include(<UIKit/UIKit.h>)
- 
- /** The source pixel buffer. `nil` if ``imageSourceType`` is not `.pixelBuffer`. */
- @property(nonatomic, readonly, nullable) CVPixelBufferRef pixelBuffer;
-@@ -60,6 +101,7 @@ NS_SWIFT_NAME(MPImage)
- /** The source sample buffer. `nil` if ``imageSourceType`` is not `.sampleBuffer`. */
- @property(nonatomic, readonly, nullable) CMSampleBufferRef sampleBuffer;
- 
-+#if __has_include(<UIKit/UIKit.h>)
- /**
-  * Initializes an `MPImage` object with the given `UIImage`.
-  *
-@@ -99,8 +141,9 @@ NS_SWIFT_NAME(MPImage)
-  *     `image` is `nil` or invalid.
-  */
- - (nullable instancetype)initWithUIImage:(UIImage *)image
--                             orientation:(UIImageOrientation)orientation
-+                             orientation:(MPPImageOrientation)orientation
-                                    error:(NSError **)error NS_DESIGNATED_INITIALIZER;
-+#endif  // __has_include(<UIKit/UIKit.h>)
- 
- /**
-  * Initializes an `MPImage` object with the given pixel buffer.
-@@ -136,7 +179,7 @@ NS_SWIFT_NAME(MPImage)
-  * `nil` if the given pixel buffer is `nil` or invalid.
-  */
- - (nullable instancetype)initWithPixelBuffer:(CVPixelBufferRef)pixelBuffer
--                                 orientation:(UIImageOrientation)orientation
-+                                 orientation:(MPPImageOrientation)orientation
-                                        error:(NSError **)error NS_DESIGNATED_INITIALIZER;
- 
- /**
-@@ -172,7 +215,7 @@ NS_SWIFT_NAME(MPImage)
-  *     `nil` if the given sample buffer is `nil` or invalid.
-  */
- - (nullable instancetype)initWithSampleBuffer:(CMSampleBufferRef)sampleBuffer
--                                  orientation:(UIImageOrientation)orientation
-+                                  orientation:(MPPImageOrientation)orientation
-                                         error:(NSError **)error NS_DESIGNATED_INITIALIZER;
- 
- /** Unavailable. */
-diff --git a/mediapipe/tasks/ios/vision/core/sources/MPPImage.m b/mediapipe/tasks/ios/vision/core/sources/MPPImage.m
-index 1f5104e..fb6680a 100644
---- a/mediapipe/tasks/ios/vision/core/sources/MPPImage.m
-+++ b/mediapipe/tasks/ios/vision/core/sources/MPPImage.m
-@@ -20,12 +20,13 @@
- 
- @implementation MPPImage
- 
-+#if __has_include(<UIKit/UIKit.h>)
- - (nullable instancetype)initWithUIImage:(UIImage *)image error:(NSError **)error {
-   return [self initWithUIImage:image orientation:image.imageOrientation error:error];
- }
- 
- - (nullable instancetype)initWithUIImage:(UIImage *)image
--                             orientation:(UIImageOrientation)orientation
-+                             orientation:(MPPImageOrientation)orientation
-                                    error:(NSError **)error {
-   if (image == nil) {
-     [MPPCommonUtils createCustomError:error
-@@ -51,13 +52,14 @@ - (nullable instancetype)initWithUIImage:(UIImage *)image
-   }
-   return self;
- }
-+#endif  // __has_include(<UIKit/UIKit.h>)
- 
- - (nullable instancetype)initWithPixelBuffer:(CVPixelBufferRef)pixelBuffer error:(NSError **)error {
--  return [self initWithPixelBuffer:pixelBuffer orientation:UIImageOrientationUp error:error];
-+  return [self initWithPixelBuffer:pixelBuffer orientation:MPPImageOrientationUp error:error];
- }
- 
- - (nullable instancetype)initWithPixelBuffer:(CVPixelBufferRef)pixelBuffer
--                                 orientation:(UIImageOrientation)orientation
-+                                 orientation:(MPPImageOrientation)orientation
-                                        error:(NSError **)error {
-   if (pixelBuffer == NULL) {
-     [MPPCommonUtils createCustomError:error
-@@ -80,11 +82,11 @@ - (nullable instancetype)initWithPixelBuffer:(CVPixelBufferRef)pixelBuffer
- 
- - (nullable instancetype)initWithSampleBuffer:(CMSampleBufferRef)sampleBuffer
-                                         error:(NSError **)error {
--  return [self initWithSampleBuffer:sampleBuffer orientation:UIImageOrientationUp error:error];
-+  return [self initWithSampleBuffer:sampleBuffer orientation:MPPImageOrientationUp error:error];
- }
- 
- - (nullable instancetype)initWithSampleBuffer:(CMSampleBufferRef)sampleBuffer
--                                  orientation:(UIImageOrientation)orientation
-+                                  orientation:(MPPImageOrientation)orientation
-                                         error:(NSError **)error {
-   if (!CMSampleBufferIsValid(sampleBuffer)) {
-     [MPPCommonUtils createCustomError:error
-diff --git a/mediapipe/tasks/ios/vision/core/sources/MPPVisionTaskRunner.mm b/mediapipe/tasks/ios/vision/core/sources/MPPVisionTaskRunner.mm
-index 8829e1e..42e9a71 100644
---- a/mediapipe/tasks/ios/vision/core/sources/MPPVisionTaskRunner.mm
-+++ b/mediapipe/tasks/ios/vision/core/sources/MPPVisionTaskRunner.mm
-@@ -127,7 +127,7 @@ - (nullable MpImagePtr)createMpImageWithMPPImage:(MPPImage *)image
-     return nullptr;
-   }
- 
--  if (!_normRectAllowed && image.orientation != UIImageOrientationUp) {
-+  if (!_normRectAllowed && image.orientation != MPPImageOrientationUp) {
-     [MPPCommonUtils createCustomError:error
-                              withCode:MPPTasksErrorCodeInvalidArgumentError
-                           description:@"Unsupported UIImageOrientation. This task only supports "
-@@ -144,16 +144,16 @@ - (nullable MpImagePtr)createMpImageWithMPPImage:(MPPImage *)image
- 
-   int rotationDegrees = 0;
-   switch (image.orientation) {
--    case UIImageOrientationUp:
-+    case MPPImageOrientationUp:
-       rotationDegrees = 0;
-       break;
--    case UIImageOrientationRight:
-+    case MPPImageOrientationRight:
-       rotationDegrees = kMPPOrientationDegreesRight;
-       break;
--    case UIImageOrientationDown:
-+    case MPPImageOrientationDown:
-       rotationDegrees = kMPPOrientationDegreesDown;
-       break;
--    case UIImageOrientationLeft:
-+    case MPPImageOrientationLeft:
-       rotationDegrees = kMPPOrientationDegreesLeft;
-       break;
-     default:
-diff --git a/mediapipe/tasks/ios/vision/core/utils/sources/MPPImage+Utils.h b/mediapipe/tasks/ios/vision/core/utils/sources/MPPImage+Utils.h
-index 8ad0ea7..34cf77e 100644
---- a/mediapipe/tasks/ios/vision/core/utils/sources/MPPImage+Utils.h
-+++ b/mediapipe/tasks/ios/vision/core/utils/sources/MPPImage+Utils.h
-@@ -132,6 +132,7 @@ NS_ASSUME_NONNULL_BEGIN
-                                     error:(NSError **)error;
+@@ -25,6 +27,23 @@ package import third_party_mediapipe_tasks_c_vision_core_image
+   import MediaPipeTasksCore
  #endif
  
-+#if __has_include(<UIKit/UIKit.h>)
- /**
-  * Returns a `UIImage` representation of the `MPPImage`, converting the underlying
-  * buffer if it is a pixel buffer or sample buffer.
-@@ -140,6 +141,7 @@ NS_ASSUME_NONNULL_BEGIN
-  * @return A `UIImage` or `nil` in case of errors.
-  */
- - (nullable UIImage *)toUIImageWithError:(NSError **)error;
-+#endif  // __has_include(<UIKit/UIKit.h>)
- 
- @end
- 
-diff --git a/mediapipe/tasks/ios/vision/core/utils/sources/MPPImage+Utils.mm b/mediapipe/tasks/ios/vision/core/utils/sources/MPPImage+Utils.mm
-index 8a23553..8ba6f74 100644
---- a/mediapipe/tasks/ios/vision/core/utils/sources/MPPImage+Utils.mm
-+++ b/mediapipe/tasks/ios/vision/core/utils/sources/MPPImage+Utils.mm
-@@ -113,11 +113,13 @@ + (CGImageRef)cgImageFromImageFrame:(std::shared_ptr<ImageFrame>)imageFrame
- 
- @end
- 
-+#if __has_include(<UIKit/UIKit.h>)
- @interface UIImage (ImageFrameUtils)
- 
- - (std::unique_ptr<ImageFrame>)imageFrameWithError:(NSError **)error;
- 
- @end
-+#endif  // __has_include(<UIKit/UIKit.h>)
- 
- @implementation MPPPixelDataUtils : NSObject
- 
-@@ -524,6 +526,7 @@ + (CGImageRef)cgImageFromImageFrame:(std::shared_ptr<ImageFrame>)imageFrame
- 
- @end
- 
-+#if __has_include(<UIKit/UIKit.h>)
- @implementation UIImage (ImageFrameUtils)
- 
- - (std::unique_ptr<ImageFrame>)imageFrameFromCIImageWithError:(NSError **)error {
-@@ -557,6 +560,8 @@ @implementation UIImage (ImageFrameUtils)
- }
- 
- @end
-+#endif  // __has_include(<UIKit/UIKit.h>)
-+
- 
- @implementation MPPImage (Utils)
- 
-@@ -572,6 +577,7 @@ - (nullable instancetype)initWithCppImage:(const mediapipe::Image &)image
-   }
- 
-   switch (sourceImage.imageSourceType) {
-+#if __has_include(<UIKit/UIKit.h>)
-     case MPPImageSourceTypeImage: {
-       auto sharedImageFrame = image.GetImageFrameSharedPtr();
-       if (sharedImageFrame && sharedImageFrame->Format() == ImageFormat::VEC32F1) {
-@@ -623,6 +629,15 @@ - (nullable instancetype)initWithCppImage:(const mediapipe::Image &)image
- 
-       return mpImage;
-     }
++#if canImport(UIKit)
++  /// Display orientation of an `MPImage`.
++  public typealias MPImageOrientation = UIImage.Orientation
 +#else
-+    case MPPImageSourceTypeImage: {
-+      [MPPCommonUtils createCustomError:error
-+                               withCode:MPPTasksErrorCodeInvalidArgumentError
-+                            description:@"MPImage instances backed by a UIImage are not "
-+                                        @"supported on this platform."];
-+      return nil;
-+    }
-+#endif  // __has_include(<UIKit/UIKit.h>)
-     case MPPImageSourceTypePixelBuffer: {
-       if (!shouldCopyPixelData) {
-         // TODO: b/517979398 - Investigate possibility of permuting channels of `mediapipe::Image`
-@@ -703,9 +718,11 @@ - (nullable instancetype)initWithCppImage:(const mediapipe::Image &)image
-     case MPPImageSourceTypePixelBuffer: {
-       return [MPPCVPixelBufferUtils imageFrameFromCVPixelBuffer:self.pixelBuffer error:error];
-     }
-+#if __has_include(<UIKit/UIKit.h>)
-     case MPPImageSourceTypeImage: {
-       return [self.image imageFrameWithError:error];
-     }
-+#endif  // __has_include(<UIKit/UIKit.h>)
-     default:
-       [MPPCommonUtils createCustomError:error
-                                withCode:MPPTasksErrorCodeInvalidArgumentError
-@@ -715,6 +732,7 @@ - (nullable instancetype)initWithCppImage:(const mediapipe::Image &)image
-   return nullptr;
- }
- 
-+#if __has_include(<UIKit/UIKit.h>)
- - (nullable UIImage *)toUIImageWithError:(NSError **)error {
-   if (self.imageSourceType == MPPImageSourceTypeImage) {
-     return self.image;
-@@ -762,6 +780,7 @@ - (nullable UIImage *)toUIImageWithError:(NSError **)error {
- 
-   return uiImage;
- }
-+#endif  // __has_include(<UIKit/UIKit.h>)
- 
- - (nullable MpImagePtr)mpImageWithError:(NSError **)error {
-   std::unique_ptr<ImageFrame> imageFrame = [self imageFrameWithError:error];
-diff --git a/mediapipe/tasks/ios/vision/image_embedder/BUILD b/mediapipe/tasks/ios/vision/image_embedder/BUILD
-index 85deb8f..e35bfee 100644
---- a/mediapipe/tasks/ios/vision/image_embedder/BUILD
-+++ b/mediapipe/tasks/ios/vision/image_embedder/BUILD
-@@ -68,6 +68,8 @@ objc_library(
-         "//mediapipe/tasks/ios/vision/image_embedder/utils:MPPImageEmbedderOptionsHelpers",
-         "//mediapipe/tasks/ios/vision/image_embedder/utils:MPPImageEmbedderResultHelpers",
-         "//third_party/apple_frameworks:Foundation",
--        "//third_party/apple_frameworks:UIKit",
--    ],
-+    ] + select({
-+        "//mediapipe:macos": [],
-+        "//conditions:default": ["//third_party/apple_frameworks:UIKit"],
-+    }),
- )
-diff --git a/mediapipe/tasks/ios/vision/image_embedder/sources/MPPImageEmbedder.mm b/mediapipe/tasks/ios/vision/image_embedder/sources/MPPImageEmbedder.mm
-index 24b0071..f27b95a 100644
---- a/mediapipe/tasks/ios/vision/image_embedder/sources/MPPImageEmbedder.mm
-+++ b/mediapipe/tasks/ios/vision/image_embedder/sources/MPPImageEmbedder.mm
-@@ -14,7 +14,9 @@
- 
- #import "mediapipe/tasks/ios/vision/image_embedder/sources/MPPImageEmbedder.h"
- 
-+#if __has_include(<UIKit/UIKit.h>)
- #import <UIKit/UIKit.h>
++  /// Display orientation of an `MPImage`, with the cases and raw values of `UIImage.Orientation`.
++  @frozen public enum MPImageOrientation: Int, Sendable, Equatable, Hashable, CaseIterable {
++    case up = 0
++    case down = 1
++    case left = 2
++    case right = 3
++    case upMirrored = 4
++    case downMirrored = 5
++    case leftMirrored = 6
++    case rightMirrored = 7
++  }
 +#endif
- 
- #import "mediapipe/tasks/ios/common/sources/MPPCommon.h"
- #import "mediapipe/tasks/ios/common/utils/sources/MPPCommonUtils.h"
-@@ -253,7 +255,9 @@ - (nullable MPPEmbeddingResult *)embedContent:(NSArray<id> *)content error:(NSEr
-         return nil;
-       }
-       return result.embeddingResult;
--    } else if ([part isKindOfClass:[MPPImagePart class]]) {
-+    }
-+#if __has_include(<UIKit/UIKit.h>)
-+    else if ([part isKindOfClass:[MPPImagePart class]]) {
-       NSString *filePath = ((MPPImagePart *)part).filePath;
-       NSData *imageBytes = [NSData dataWithContentsOfFile:filePath];
-       if (!imageBytes) {
-@@ -283,6 +287,7 @@ - (nullable MPPEmbeddingResult *)embedContent:(NSArray<id> *)content error:(NSEr
-       }
-       return result.embeddingResult;
-     }
-+#endif  // __has_include(<UIKit/UIKit.h>)
++
+ /// Underlying source representation of an `MPImage`.
+ @frozen public enum MPImageSourceType: Int, Sendable, Equatable, Hashable, CaseIterable {
+   /// Backed by a `UIImage` or raw RGBA/float pixel buffer.
+@@ -46,7 +65,9 @@ public final class MPImage: @unchecked Sendable {
+   private enum PixelStorage {
+     case rgba([UInt8])
+     case float32([Float])
+-    case uiImage(UIImage)
++    #if canImport(UIKit)
++      case uiImage(UIImage)
++    #endif
+     case pixelBuffer(CVPixelBuffer)
+     case sampleBuffer(CMSampleBuffer)
    }
-   [MPPCommonUtils
-       createCustomError:error
+@@ -77,13 +98,15 @@ public final class MPImage: @unchecked Sendable {
+   }
+ 
+   /// Display orientation of the image.
+-  public let orientation: UIImage.Orientation
++  public let orientation: MPImageOrientation
+ 
+-  /// The underlying `UIImage` when `imageSourceType == .image`, or `nil` otherwise.
+-  public var image: UIImage? {
+-    guard case .uiImage(let uiImage) = storage else { return nil }
+-    return uiImage
+-  }
++  #if canImport(UIKit)
++    /// The underlying `UIImage` when `imageSourceType == .image`, or `nil` otherwise.
++    public var image: UIImage? {
++      guard case .uiImage(let uiImage) = storage else { return nil }
++      return uiImage
++    }
++  #endif
+ 
+   /// The underlying `CVPixelBuffer` when `imageSourceType == .pixelBuffer`, or `nil` otherwise.
+   public var pixelBuffer: CVPixelBuffer? {
+@@ -98,20 +121,22 @@ public final class MPImage: @unchecked Sendable {
+     return buffer
+   }
+ 
+-  /// Creates an image from `uiImage`, defaulting `orientation` to `uiImage.imageOrientation`.
+-  public init(uiImage: UIImage, orientation: UIImage.Orientation? = nil) throws {
+-    guard uiImage.cgImage != nil else {
+-      throw TasksError.invalidArgument("UIImage must have a valid underlying CGImage.")
++  #if canImport(UIKit)
++    /// Creates an image from `uiImage`, defaulting `orientation` to `uiImage.imageOrientation`.
++    public init(uiImage: UIImage, orientation: UIImage.Orientation? = nil) throws {
++      guard uiImage.cgImage != nil else {
++        throw TasksError.invalidArgument("UIImage must have a valid underlying CGImage.")
++      }
++      self.storage = .uiImage(uiImage)
++      self.imageSourceType = .image
++      self.orientation = orientation ?? uiImage.imageOrientation
++      self.width = uiImage.size.width * uiImage.scale
++      self.height = uiImage.size.height * uiImage.scale
+     }
+-    self.storage = .uiImage(uiImage)
+-    self.imageSourceType = .image
+-    self.orientation = orientation ?? uiImage.imageOrientation
+-    self.width = uiImage.size.width * uiImage.scale
+-    self.height = uiImage.size.height * uiImage.scale
+-  }
++  #endif
+ 
+   /// Creates an image from a `32BGRA` or `OneComponent32Float` pixel buffer.
+-  public init(pixelBuffer: CVPixelBuffer, orientation: UIImage.Orientation = .up) throws {
++  public init(pixelBuffer: CVPixelBuffer, orientation: MPImageOrientation = .up) throws {
+     let format = CVPixelBufferGetPixelFormatType(pixelBuffer)
+     guard
+       format == kCVPixelFormatType_32BGRA
+@@ -129,7 +154,7 @@ public final class MPImage: @unchecked Sendable {
+   }
+ 
+   /// Creates an image from a sample buffer containing a `CVImageBuffer`.
+-  public init(sampleBuffer: CMSampleBuffer, orientation: UIImage.Orientation = .up) throws {
++  public init(sampleBuffer: CMSampleBuffer, orientation: MPImageOrientation = .up) throws {
+     guard CMSampleBufferIsValid(sampleBuffer),
+       let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer)
+     else {
+@@ -195,11 +220,13 @@ public final class MPImage: @unchecked Sendable {
+       return try Self.createCImageFromRGBA(bytes: bytes, width: Int(width), height: Int(height))
+     case .float32(let floats):
+       return try Self.createCImageFromFloats(floats: floats, width: Int(width), height: Int(height))
+-    case .uiImage(let uiImage):
+-      guard let cgImage = uiImage.cgImage else {
+-        throw TasksError.invalidArgument("UIImage does not contain a convertible CGImage.")
+-      }
+-      return try Self.createCImage(from: cgImage)
++    #if canImport(UIKit)
++      case .uiImage(let uiImage):
++        guard let cgImage = uiImage.cgImage else {
++          throw TasksError.invalidArgument("UIImage does not contain a convertible CGImage.")
++        }
++        return try Self.createCImage(from: cgImage)
++    #endif
+     case .pixelBuffer(let pixelBuffer):
+       return try Self.createCImage(from: pixelBuffer)
+     case .sampleBuffer(let sampleBuffer):
+diff --git a/mediapipe/tasks/ios/vision/core/sources/VisionTaskRunner.swift b/mediapipe/tasks/ios/vision/core/sources/VisionTaskRunner.swift
+index c01d00e..38ca86d 100644
+--- a/mediapipe/tasks/ios/vision/core/sources/VisionTaskRunner.swift
++++ b/mediapipe/tasks/ios/vision/core/sources/VisionTaskRunner.swift
+@@ -14,7 +14,6 @@
+ 
+ import CoreGraphics
+ import Foundation
+-import UIKit
+ package import third_party_mediapipe_tasks_c_components_containers_rect
+ package import third_party_mediapipe_tasks_c_core_mp_status
+ package import third_party_mediapipe_tasks_c_vision_core_image
+@@ -88,13 +87,13 @@ package struct VisionTaskRunner: Sendable {
+   /// Validates `options` and composes `orientation` with `options` into `MpImageProcessingOptions`.
+   package func resolveImageProcessingOptions(
+     _ options: ImageProcessingOptions? = nil,
+-    for orientation: UIImage.Orientation
++    for orientation: MPImageOrientation
+   ) throws -> MpImageProcessingOptions {
+     try options?.validate()
+     let extraRotation = options?.rotationDegrees ?? 0
+     if !normRectAllowed, orientation != .up || extraRotation != 0 {
+       throw TasksError.invalidArgument(
+-        "Unsupported UIImage.Orientation or rotationDegrees; this task only supports .up with 0°."
++        "Unsupported MPImageOrientation or rotationDegrees; this task only supports .up with 0°."
+       )
+     }
+     if !normRectAllowed || !roiAllowed, options?.regionOfInterest != nil {
+@@ -109,11 +108,11 @@ package struct VisionTaskRunner: Sendable {
+     case .left: orientationDegrees = OrientationRotationDegrees.left
+     case .upMirrored, .downMirrored, .leftMirrored, .rightMirrored:
+       throw TasksError.invalidArgument(
+-        "Mirrored UIImage.Orientation (\(orientation.rawValue)) is not supported."
++        "Mirrored MPImageOrientation (\(orientation.rawValue)) is not supported."
+       )
+     @unknown default:
+       throw TasksError.invalidArgument(
+-        "Unsupported UIImage.Orientation (\(orientation.rawValue))."
++        "Unsupported MPImageOrientation (\(orientation.rawValue))."
+       )
+     }
+ 

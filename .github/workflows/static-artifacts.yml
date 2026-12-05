@@ -101,6 +101,12 @@ jobs:
           if ! diff -rq source/Headers out/Headers; then
             echo "::warning::Generated public headers (${{ matrix.platform }}) differ from source/Headers; update the repo copy."
           fi
+      - name: Check Swift API drift
+        run: |
+          ./source/sync-swift-api.sh upstream
+          if ! git diff --quiet -- Sources/MediaPipeTasksVision; then
+            echo "::warning::The patched upstream Swift API differs from Sources/MediaPipeTasksVision; run source/sync-swift-api.sh."
+          fi
       - name: Package
         id: package
         run: |

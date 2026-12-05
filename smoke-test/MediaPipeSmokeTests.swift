@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreVideo
+import Foundation
 import ImageIO
 import Testing
 import MediaPipeTasksVision
@@ -15,16 +16,16 @@ private func assertValidHandResult(_ result: HandLandmarkerResult) {
 }
 
 private func makeHandLandmarker() throws -> HandLandmarker {
-    let bundle = Bundle(for: SmokeTestBundleMarker.self)
-    let modelURL = try #require(bundle.url(forResource: "hand_landmarker", withExtension: "task"))
-    let options = HandLandmarkerOptions()
-    options.baseOptions.modelAssetPath = modelURL.path
-    return try HandLandmarker(options: options)
+    let modelURL = try resourceURL("hand_landmarker", withExtension: "task")
+    return try HandLandmarker(options: HandLandmarkerOptions(baseOptions: BaseOptions(modelAssetPath: modelURL.path)))
+}
+
+private func resourceURL(_ name: String, withExtension fileExtension: String) throws -> URL {
+    try #require(Bundle.module.url(forResource: name, withExtension: fileExtension, subdirectory: "Resources"))
 }
 
 private func testImageURL(_ name: String) throws -> URL {
-    let bundle = Bundle(for: SmokeTestBundleMarker.self)
-    return try #require(bundle.url(forResource: name, withExtension: "jpg"))
+    try resourceURL(name, withExtension: "jpg")
 }
 
 // CVPixelBuffer is the platform-independent input path (and the only one on
@@ -68,13 +69,11 @@ private func assertValidPoseResult(_ result: PoseLandmarkerResult) {
 }
 
 private func makePoseLandmarker(delegate: Delegate) throws -> PoseLandmarker {
-    let bundle = Bundle(for: SmokeTestBundleMarker.self)
-    let modelURL = try #require(bundle.url(forResource: "pose_landmarker_lite", withExtension: "task"))
-    let options = PoseLandmarkerOptions()
-    options.baseOptions.modelAssetPath = modelURL.path
-    options.baseOptions.delegate = delegate
-    options.numPoses = 1
-    return try PoseLandmarker(options: options)
+    let modelURL = try resourceURL("pose_landmarker_lite", withExtension: "task")
+    return try PoseLandmarker(options: PoseLandmarkerOptions(
+        baseOptions: BaseOptions(modelAssetPath: modelURL.path, delegate: delegate),
+        numPoses: 1
+    ))
 }
 
 private func assertValidFaceResult(_ result: FaceLandmarkerResult) {
@@ -91,15 +90,13 @@ private func assertValidFaceResult(_ result: FaceLandmarkerResult) {
 }
 
 private func makeFaceLandmarker(delegate: Delegate) throws -> FaceLandmarker {
-    let bundle = Bundle(for: SmokeTestBundleMarker.self)
-    let modelURL = try #require(bundle.url(forResource: "face_landmarker", withExtension: "task"))
-    let options = FaceLandmarkerOptions()
-    options.baseOptions.modelAssetPath = modelURL.path
-    options.baseOptions.delegate = delegate
-    options.numFaces = 1
-    options.outputFaceBlendshapes = true
-    options.outputFacialTransformationMatrixes = true
-    return try FaceLandmarker(options: options)
+    let modelURL = try resourceURL("face_landmarker", withExtension: "task")
+    return try FaceLandmarker(options: FaceLandmarkerOptions(
+        baseOptions: BaseOptions(modelAssetPath: modelURL.path, delegate: delegate),
+        numFaces: 1,
+        outputFaceBlendshapes: true,
+        outputFacialTransformationMatrixes: true
+    ))
 }
 
 // Serialized: swift-testing runs tests in parallel by default, and
@@ -128,7 +125,7 @@ struct MediaPipeSmokeTests {
     // detection at all when XNNPACK runs the model in FP16.
     @Test func poseLandmarkerDetectsFixedImageOnCPU() throws {
         let pixelBuffer = try makeBGRAPixelBuffer(contentsOf: testImageURL("pose"))
-        let result = try makePoseLandmarker(delegate: .CPU).detect(image: try MPImage(pixelBuffer: pixelBuffer))
+        let result = try makePoseLandmarker(delegate: .cpu).detect(image: try MPImage(pixelBuffer: pixelBuffer))
         assertValidPoseResult(result)
     }
 
@@ -137,24 +134,22 @@ struct MediaPipeSmokeTests {
     // branch: those calculators need shaders the macOS OpenGL context rejects.
     @Test func poseLandmarkerDetectsFixedImageOnGPU() throws {
         let pixelBuffer = try makeBGRAPixelBuffer(contentsOf: testImageURL("pose"))
-        let result = try makePoseLandmarker(delegate: .GPU).detect(image: try MPImage(pixelBuffer: pixelBuffer))
+        let result = try makePoseLandmarker(delegate: .gpu).detect(image: try MPImage(pixelBuffer: pixelBuffer))
         assertValidPoseResult(result)
     }
     #endif
 
     @Test func faceLandmarkerDetectsFixedImageOnCPU() throws {
         let pixelBuffer = try makeBGRAPixelBuffer(contentsOf: testImageURL("face"))
-        let result = try makeFaceLandmarker(delegate: .CPU).detect(image: try MPImage(pixelBuffer: pixelBuffer))
+        let result = try makeFaceLandmarker(delegate: .cpu).detect(image: try MPImage(pixelBuffer: pixelBuffer))
         assertValidFaceResult(result)
     }
 
     #if os(macOS)
     @Test func faceLandmarkerDetectsFixedImageOnGPU() throws {
         let pixelBuffer = try makeBGRAPixelBuffer(contentsOf: testImageURL("face"))
-        let result = try makeFaceLandmarker(delegate: .GPU).detect(image: try MPImage(pixelBuffer: pixelBuffer))
+        let result = try makeFaceLandmarker(delegate: .gpu).detect(image: try MPImage(pixelBuffer: pixelBuffer))
         assertValidFaceResult(result)
     }
     #endif
 }
-
-private final class SmokeTestBundleMarker {}

@@ -4,8 +4,8 @@ root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ -x /opt/homebrew/opt/ruby/bin/ruby ]]; then export PATH="/opt/homebrew/opt/ruby/bin:$PATH"; fi
 source "$root_dir/config/versions.env"
 source "$root_dir/scripts/lib/static-artifacts.sh"
-artifact="$root_dir/.build-artifacts/MediaPipeTasksVision.xcframework"
-zip="$root_dir/.build-artifacts/MediaPipeTasksVision.xcframework.zip"
+artifact="$root_dir/.build-artifacts/MediaPipeTasksVisionC.xcframework"
+zip="$root_dir/.build-artifacts/MediaPipeTasksVisionC.xcframework.zip"
 [[ -d "$artifact" ]] || { echo "Run make create-xcframework first." >&2; exit 1; }
 # Normalize archive metadata so the release ZIP and SwiftPM checksum are reproducible.
 find "$artifact" -exec touch -t 200001010000 {} +

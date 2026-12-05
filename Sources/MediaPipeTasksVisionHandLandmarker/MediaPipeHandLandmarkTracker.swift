@@ -13,14 +13,14 @@ final class MediaPipeHandLandmarkTracker: HandLandmarkTracking, @unchecked Senda
     private let lock = NSLock()
 
     init(configuration: HandLandmarkTrackingConfiguration) throws {
-        let options = try HandLandmarkerModel.makeOptions(
+        var options = try HandLandmarkerModel.makeOptions(
             runningMode: .video,
             numberOfHands: configuration.numberOfHands,
             minimumDetectionConfidence: configuration.minimumDetectionConfidence,
             minimumPresenceConfidence: configuration.minimumPresenceConfidence,
             minimumTrackingConfidence: configuration.minimumTrackingConfidence
         )
-        options.baseOptions.delegate = configuration.inferenceBackend == .gpu ? .GPU : .CPU
+        options.baseOptions.delegate = configuration.inferenceBackend == .gpu ? .gpu : .cpu
         // Hand landmarks stay within ~1% drift in FP16, which nearly halves the
         // cost of the CPU delegate.
         landmarker = try XNNPackInference.makeTask(forcingFP16: true) {
