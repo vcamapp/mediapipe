@@ -9,8 +9,8 @@ let mediaPipeTasksVisionC: Target = if let path = Context.environment["MEDIAPIPE
 } else {
     .binaryTarget(
         name: "MediaPipeTasksVisionC",
-        url: "https://github.com/vcamapp/mediapipe/releases/download/0.0.17/MediaPipeTasksVisionC.xcframework.zip",
-        checksum: "ba47b0f24d701b963988ae01f6bcc64bcc27012eb3db7ad28403fb5d6f04f19d"
+        url: "https://github.com/vcamapp/mediapipe/releases/download/0.0.18/MediaPipeTasksVisionC.xcframework.zip",
+        checksum: "b66e14594f2c193c9c1da4056ad3f7f4f7bbe9fccbfd2d32aaca26f387aa09b5"
     )
 }
 
