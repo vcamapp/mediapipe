@@ -14,10 +14,10 @@ index 6630a50..9a57a9e 100644
  build:ios_sim_device_fat --ios_multi_cpus=x86_64,sim_arm64,arm64
  
 diff --git a/WORKSPACE b/WORKSPACE
-index 560321a..dfff013 100644
+index 3f5af07..2d9e4b8 100644
 --- a/WORKSPACE
 +++ b/WORKSPACE
-@@ -564,6 +564,22 @@ new_local_repository(
+@@ -566,6 +566,22 @@ new_local_repository(
      path = "third_party/opencv_static",
  )
  

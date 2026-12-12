@@ -17,19 +17,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "../../core/common.h"
 #include "../../core/mp_status.h"
 
 #ifdef __APPLE__
 #include <CoreVideo/CoreVideo.h>
 #endif  // __APPLE__
-
-#ifndef MP_EXPORT
-#if defined(_MSC_VER)
-#define MP_EXPORT __declspec(dllexport)
-#else
-#define MP_EXPORT __attribute__((visibility("default")))
-#endif  // _MSC_VER
-#endif  // MP_EXPORT
 
 #ifdef __cplusplus
 extern "C" {

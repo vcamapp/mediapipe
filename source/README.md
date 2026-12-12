@@ -8,10 +8,10 @@ this directory produce one static library of the vision C API per platform
 that the wrapper project links into the framework. Upstream's Swift API over
 the C API, patched the same way, is copied into
 `Sources/MediaPipeTasksVision` and compiled by the package; upstream builds it
-only with internal tooling. Google ships no macOS
-binaries, and its iOS binaries copy every camera frame on the CPU before
-inference (see `patches/0009-…`); they are also built against Google's
-internal Abseil and logging, so patched code cannot be linked into them.
+only with internal tooling. Google's binaries copy every camera frame on the
+CPU before inference (see `patches/0009-…`) and lack the macOS GPU fixes
+below; they are also built against Google's internal Abseil and logging, so
+patched code cannot be linked into them.
 
 This directory contains everything required to reproduce the libraries. The
 prebuilt archives themselves are distributed through GitHub Releases (tag
@@ -24,7 +24,6 @@ because they are too large for git.
 |---|---|
 | `Headers/` | Public C headers shared by every slice and the framework's umbrella header, generated from the patched sources: the tree below `mediapipe/tasks/c`, with includes of each other made relative |
 | `patches/0001-…` | Build wiring: `macos_opencv` repointed at a statically built OpenCV (`third_party/opencv_static`), the `.bazelrc` additions (hermetic Python, Apple crosstool for `--config=macos`), `apple_cc_configure` exposed to the root module in MODULE.bazel so the `--crosstool_top` flags resolve, and the `absl/cleanup` include that the Metal path of `inference_runner_litert.cc` uses but upstream never declares |
-| `patches/0003-…` | UIKit-independence for the Swift API. `MPImageOrientation` is `UIImage.Orientation` on iOS and an enum with the same cases and raw values on macOS; the `UIImage` APIs of `MPImage` are guarded with `#if canImport(UIKit)` |
 | `patches/0004-…` | Adds `//mediapipe/tasks/c:MediaPipeTasksVisionC_static`, a `cc_library` umbrella over the C API of every vision task. The upstream `MediaPipeTasksCommon` framework cannot be built from the public sources (it depends on internal-only packages such as `text_proofreader`); the interactive segmenter has no implementation upstream and is left out |
 | `patches/0006-…` | Opt-in FP16 inference for the XNNPACK delegate: `TFLITE_XNNPACK_DELEGATE_FLAG_FORCE_FP16` is added to the default delegate options only when `MEDIAPIPE_XNNPACK_FORCE_FP16=1` is set while the task builds its delegate. FP16 is ~1.8x faster on Apple Silicon (13.9 ms vs 25.9 ms per hand frame, landmark drift ≤1% of the normalized frame) but cannot be forced globally: the pose detector returns no detection at all in FP16 |
 | `patches/0007-…` | Flushes the `CVOpenGLTextureCache` before each texture creation in `GpuBufferStorageCvPixelBuffer::GetTexture`. Unlike the iOS ES cache, the macOS cache never recycles entries on create and nothing flushes it outside the pixel-buffer-pool path, so the GPU delegate leaks ~2 IOSurfaces per frame (measured with `ioclasscount`) until `CVPixelBufferCreate` fails with `kCVReturnAllocationFailed` (-6662) and MediaPipe aborts after ~10 minutes (google-ai-edge/mediapipe/issues/5267, google-ai-edge/mediapipe/issues/5510) |
@@ -117,17 +116,17 @@ that matter for correctness, not just size:
    `HandLandmarkTrackingConfiguration.inferenceBackend = .gpu` (~5x lower CPU
    per inference; GPU landmarks drift up to 2.6% of the normalized frame vs
    CPU, and Google does not test this configuration on macOS).
-2. `MPImage(uiImage:)` is unavailable on macOS; use `CVPixelBuffer` or
-   `CMSampleBuffer`. `MPImageOrientation` is `UIImage.Orientation` on iOS and
-   an enum with the same cases and raw values on macOS.
+2. On macOS `MPImage` is created from an `NSImage` instead of a `UIImage`,
+   and `MPImageOrientation` is `CGImagePropertyOrientation` instead of
+   `UIImage.Orientation`.
 3. The MediaPipe implementation is arm64 only. The x86_64 slice of the
    released macOS framework is the link-only stub from `builder/x86_64-stub`
    (built by `scripts/build-x86_64-stub.sh`), so MediaPipe never runs on
    Intel Macs or under Rosetta, and there is no x86_64 simulator slice.
 4. The rewritten interactive segmenter has no C implementation upstream (its
    C library is header only) and is excluded from the umbrella target and the
-   Swift API; `InteractiveSegmenterLegacy` is available instead. Only the
-   vision tasks are built (no audio, text or retrieval APIs).
+   Swift API. Only the vision tasks are built (no audio, text or retrieval
+   APIs).
 5. **Pose segmentation masks are unavailable on macOS.** With
    `outputSegmentationMasks = true` the graph adds its mask branch, whose
    calculators (`TensorsToSegmentationCalculator`, `WarpAffineCalculator`)

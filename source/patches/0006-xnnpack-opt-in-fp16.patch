@@ -1,5 +1,5 @@
 diff --git a/WORKSPACE b/WORKSPACE
-index a0b31e2..560321a 100644
+index 3cacb98..3f5af07 100644
 --- a/WORKSPACE
 +++ b/WORKSPACE
 @@ -283,6 +283,8 @@ http_archive(

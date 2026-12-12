@@ -31,7 +31,6 @@
 #include "vision/image_embedder/image_embedder.h"
 #include "vision/image_segmenter/image_segmenter_result.h"
 #include "vision/image_segmenter/image_segmenter.h"
-#include "vision/interactive_segmenter_legacy/interactive_segmenter_legacy.h"
 #include "vision/object_detector/object_detector.h"
 #include "vision/pose_landmarker/pose_landmarker_result.h"
 #include "vision/pose_landmarker/pose_landmarker.h"

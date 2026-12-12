@@ -294,9 +294,9 @@ Every slice (iOS device, iOS simulator, macOS) of the C API framework is
 built from upstream MediaPipe sources plus the patches in
 [`source/`](source/README.md), with OpenCV statically linked, and the Swift
 API is upstream's, patched the same way and compiled from source by the
-package. Google ships no macOS binaries, and building iOS from the same
-sources lets camera frames (BGRA `CVPixelBuffer`s) enter the graph without the
-CPU copies of the official binaries.
+package. Building from the same sources lets camera frames (BGRA
+`CVPixelBuffer`s) enter the graph without the CPU copies of the official
+binaries and carries the fixes for the macOS GPU path.
 
 ## macOS notes
 
@@ -310,9 +310,9 @@ CPU copies of the official binaries.
 - Pose segmentation masks are unavailable: the mask branch of the graph uses
   shaders that the macOS OpenGL context (2.1) rejects, so `PoseLandmarker` is
   only created with `outputSegmentationMasks = false`.
-- `MPImage(uiImage:)` is unavailable; `MPImage.orientation` is an
-  `MPImageOrientation` with the cases and raw values of
-  `UIImage.Orientation` (a type alias of it on iOS).
+- `MPImage` is created from an `NSImage` instead of a `UIImage`, and
+  `MPImageOrientation` is `CGImagePropertyOrientation` (`UIImage.Orientation`
+  on iOS).
 
 ### Intel Macs and Rosetta (x86_64)
 

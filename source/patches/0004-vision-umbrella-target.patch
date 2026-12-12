@@ -1,8 +1,8 @@
 diff --git a/mediapipe/tasks/c/BUILD b/mediapipe/tasks/c/BUILD
-index 439d416..6116184 100644
+index f2979bd..8cf6c1e 100644
 --- a/mediapipe/tasks/c/BUILD
 +++ b/mediapipe/tasks/c/BUILD
-@@ -216,3 +216,34 @@ alias(
+@@ -223,3 +223,44 @@ alias(
      }),
      visibility = ["//visibility:public"],
  )
@@ -12,8 +12,9 @@ index 439d416..6116184 100644
 +# and iOS simulator). Task graphs, calculators and TFLite (XNNPACK + Metal
 +# delegate) are included transitively; the build script combines the
 +# transitive static libraries of this target into a single archive with
-+# libtool. The interactive segmenter has no implementation upstream (header
-+# only) and is left out.
++# libtool. The vision libraries are those of MEDIAPIPE_TASKS_C_VISION_DEPS,
++# which cannot be filtered as it ends in a select(), without the interactive
++# segmenter: it has no implementation upstream (header only).
 +#   bazel build -c opt --config=darwin_arm64 --apple_generate_dsym=false \
 +#     //mediapipe/tasks/c:MediaPipeTasksVisionC_static
 +cc_library(
@@ -21,10 +22,19 @@ index 439d416..6116184 100644
 +    tags = ["manual"],
 +    visibility = ["//visibility:public"],
 +    deps = MEDIAPIPE_TASKS_C_CORE_DEPS + [
-+        dep
-+        for dep in MEDIAPIPE_TASKS_C_VISION_DEPS
-+        if dep != "//mediapipe/tasks/c/vision/interactive_segmenter:interactive_segmenter_hdr"
-+    ] + ["//mediapipe/tasks/ios:OpenCV"],
++        "//mediapipe/tasks/c/vision/core:image",
++        "//mediapipe/tasks/c/vision/face_detector:face_detector_c_lib",
++        "//mediapipe/tasks/c/vision/face_landmarker:face_landmarker_c_lib",
++        "//mediapipe/tasks/c/vision/gesture_recognizer:gesture_recognizer_c_lib",
++        "//mediapipe/tasks/c/vision/hand_landmarker:hand_landmarker_c_lib",
++        "//mediapipe/tasks/c/vision/holistic_landmarker:holistic_landmarker_c_lib",
++        "//mediapipe/tasks/c/vision/image_classifier:image_classifier_c_lib",
++        "//mediapipe/tasks/c/vision/image_embedder:image_embedder_c_lib",
++        "//mediapipe/tasks/c/vision/image_segmenter:image_segmenter_c_lib",
++        "//mediapipe/tasks/c/vision/object_detector:object_detector_c_lib",
++        "//mediapipe/tasks/c/vision/pose_landmarker:pose_landmarker_c_lib",
++        "//mediapipe/tasks/ios:OpenCV",
++    ],
 +)
 +
 +# Linking this throwaway dylib forces Bazel to materialize every transitive
