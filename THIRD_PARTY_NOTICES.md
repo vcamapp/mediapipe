@@ -1,7 +1,7 @@
 # Third-party notices
 
 Every slice (iOS device, iOS simulator, macOS) is built from upstream
-MediaPipe 1.4.0 sources with the patches in `source/patches/` (see
+MediaPipe 1.5.0 sources with the patches in `source/patches/` (see
 `source/README.md`), and `Sources/MediaPipeTasksVision` is MediaPipe's Swift
 API from the same tag with the same patches. The MediaPipe license from the same upstream tag is
 copied into each release's `THIRD_PARTY_NOTICES.txt`.

@@ -33,7 +33,7 @@ index 5055a7f..3582b9a 100644
 +apple_cc_configure = use_extension("@build_bazel_apple_support//crosstool:setup.bzl", "apple_cc_configure_extension")
 +use_repo(apple_cc_configure, "local_config_apple_cc")
 diff --git a/WORKSPACE b/WORKSPACE
-index d0c9d51..3cacb98 100644
+index dc3afea..fb103e6 100644
 --- a/WORKSPACE
 +++ b/WORKSPACE
 @@ -558,10 +558,10 @@ new_local_repository(
@@ -52,10 +52,10 @@ index d0c9d51..3cacb98 100644
  
  new_local_repository(
 diff --git a/mediapipe/calculators/tensor/BUILD b/mediapipe/calculators/tensor/BUILD
-index dcefb4d..46ac766 100644
+index 0643a41..8786250 100644
 --- a/mediapipe/calculators/tensor/BUILD
 +++ b/mediapipe/calculators/tensor/BUILD
-@@ -903,6 +903,7 @@ cc_library(
+@@ -904,6 +904,7 @@ cc_library(
          "@com_google_absl//absl/algorithm:container",
          "@com_google_absl//absl/base:core_headers",
          "@com_google_absl//absl/base:nullability",
@@ -64,7 +64,7 @@ index dcefb4d..46ac766 100644
          "@com_google_absl//absl/log",
          "@com_google_absl//absl/log:absl_log",
 diff --git a/mediapipe/calculators/tensor/inference_runner_litert.cc b/mediapipe/calculators/tensor/inference_runner_litert.cc
-index e857c85..7a75794 100644
+index 341b286..abfe8ae 100644
 --- a/mediapipe/calculators/tensor/inference_runner_litert.cc
 +++ b/mediapipe/calculators/tensor/inference_runner_litert.cc
 @@ -22,6 +22,7 @@

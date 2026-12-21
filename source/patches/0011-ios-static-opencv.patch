@@ -14,7 +14,7 @@ index 6630a50..9a57a9e 100644
  build:ios_sim_device_fat --ios_multi_cpus=x86_64,sim_arm64,arm64
  
 diff --git a/WORKSPACE b/WORKSPACE
-index 3f5af07..2d9e4b8 100644
+index f9f05ab..9acae42 100644
 --- a/WORKSPACE
 +++ b/WORKSPACE
 @@ -566,6 +566,22 @@ new_local_repository(

@@ -1,28 +1,28 @@
 diff --git a/mediapipe/tasks/c/vision/core/BUILD b/mediapipe/tasks/c/vision/core/BUILD
-index e192be1..4b00cb7 100644
+index 89f0691..9943cee 100644
 --- a/mediapipe/tasks/c/vision/core/BUILD
 +++ b/mediapipe/tasks/c/vision/core/BUILD
-@@ -40,6 +40,7 @@ IMAGE_DEPS = [
-     "//mediapipe/framework/deps:file_helpers",
+@@ -41,6 +41,7 @@ IMAGE_DEPS = [
      "//mediapipe/framework/formats:image",
      "//mediapipe/framework/formats:image_frame",
+     "//mediapipe/framework/formats:image_header_util",
 +    "//mediapipe/gpu:gpu_buffer_format",
      "//mediapipe/tasks/c/core:common",
      "//mediapipe/tasks/c/core:mp_status",
      "//mediapipe/tasks/c/core:mp_status_converter",
 diff --git a/mediapipe/tasks/c/vision/core/image.cc b/mediapipe/tasks/c/vision/core/image.cc
-index f5c0221..db21526 100644
+index c980c92..f9c5efb 100644
 --- a/mediapipe/tasks/c/vision/core/image.cc
 +++ b/mediapipe/tasks/c/vision/core/image.cc
-@@ -30,6 +30,7 @@
- #include "mediapipe/framework/deps/file_helpers.h"
+@@ -33,6 +33,7 @@
  #include "mediapipe/framework/formats/image.h"
  #include "mediapipe/framework/formats/image_frame.h"
+ #include "mediapipe/framework/formats/image_header_util.h"
 +#include "mediapipe/gpu/gpu_buffer_format.h"
+ #include "mediapipe/tasks/c/core/common.h"
  #include "mediapipe/tasks/c/core/mp_status.h"
  #include "mediapipe/tasks/c/core/mp_status_converter.h"
- #include "mediapipe/tasks/c/vision/core/image_frame_util.h"
-@@ -433,6 +434,37 @@ MP_EXPORT MpStatus MpImageCreateFromFile(const char* file_name, MpImagePtr* out,
+@@ -449,6 +450,37 @@ MP_EXPORT MpStatus MpImageCreateFromFile(const char* file_name, MpImagePtr* out,
    return kMpOk;
  }
  
@@ -187,23 +187,56 @@ index 713a227..ebb6907 100644
      return CreateStatusWithPayload(
          absl::StatusCode::kInvalidArgument,
          "GPU input images are currently not supported.",
-diff --git a/mediapipe/tasks/ios/vision/core/sources/MPImage.swift b/mediapipe/tasks/ios/vision/core/sources/MPImage.swift
-index 75e914c..236e8be 100644
---- a/mediapipe/tasks/ios/vision/core/sources/MPImage.swift
-+++ b/mediapipe/tasks/ios/vision/core/sources/MPImage.swift
-@@ -409,6 +409,15 @@ public final class MPImage: @unchecked Sendable {
-     let stride = CVPixelBufferGetBytesPerRow(pixelBuffer)
-     let format = CVPixelBufferGetPixelFormatType(pixelBuffer)
+diff --git a/mediapipe/tasks/ios/vision/core/sources/MPImage+CInterop.swift b/mediapipe/tasks/ios/vision/core/sources/MPImage+CInterop.swift
+index c3ef763..60e4b9f 100644
+--- a/mediapipe/tasks/ios/vision/core/sources/MPImage+CInterop.swift
++++ b/mediapipe/tasks/ios/vision/core/sources/MPImage+CInterop.swift
+@@ -12,6 +12,9 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
  
-+    // VCam: an IOSurface-backed BGRA buffer is handed to the graph as it is (see
-+    // `MpImageCreateFromCVPixelBuffer`) instead of being copied into RGBA below.
-+    if format == kCVPixelFormatType_32BGRA, CVPixelBufferGetIOSurface(pixelBuffer) != nil {
++import CoreMedia
++import CoreVideo
++
+ #if MEDIAPIPE_SINGLE_MODULE
+   internal import third_party_mediapipe_tasks_c_core_mp_status
+   internal import third_party_mediapipe_tasks_c_vision_core_image
+@@ -28,7 +31,7 @@ extension MPImage {
+     /// domains (e.g. Vision and Retrieval) each bridge through their own private C runtime without
+     /// symbol or ABI overlap.
+     func withCImage<Result>(_ body: (MpImagePtr) throws -> Result) throws -> Result {
+-      let cImage = try Self.createCImage(from: try rawPixelData())
++      let cImage = try createCImage()
+       defer { MpImageFree(cImage) }
+       return try body(cImage)
+     }
+@@ -36,12 +39,28 @@ extension MPImage {
+     /// Creates a C `MpImagePtr` for this `MPImage`, invokes `body`, and guarantees `MpImageFree`
+     /// on scope exit.
+     package func withCImage<Result>(_ body: (MpImagePtr) throws -> Result) throws -> Result {
+-      let cImage = try Self.createCImage(from: try rawPixelData())
++      let cImage = try createCImage()
+       defer { MpImageFree(cImage) }
+       return try body(cImage)
+     }
+   #endif
+ 
++  // VCam: an IOSurface-backed BGRA buffer is handed to the graph as it is (see
++  // `MpImageCreateFromCVPixelBuffer`) instead of being copied into RGBA by
++  // `rawPixelData()`.
++  private func createCImage() throws -> MpImagePtr {
++    let imageBuffer = pixelBuffer ?? sampleBuffer.flatMap(CMSampleBufferGetImageBuffer)
++    if let imageBuffer, CVPixelBufferGetPixelFormatType(imageBuffer) == kCVPixelFormatType_32BGRA,
++      CVPixelBufferGetIOSurface(imageBuffer) != nil
++    {
 +      var cImage: MpImagePtr?
-+      if MpImageCreateFromCVPixelBuffer(pixelBuffer, &cImage, nil) == kMpOk, let cImage {
++      if MpImageCreateFromCVPixelBuffer(imageBuffer, &cImage, nil) == kMpOk, let cImage {
 +        return cImage
 +      }
 +    }
++    return try Self.createCImage(from: try rawPixelData())
++  }
 +
-     guard CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly) == kCVReturnSuccess else {
-       throw TasksError.internalError("Failed to lock CVPixelBuffer base address.")
-     }
+   private static func createCImage(from rawPixelData: MPImageRawPixelData) throws -> MpImagePtr {
+     var cImage: MpImagePtr?
+     switch rawPixelData {

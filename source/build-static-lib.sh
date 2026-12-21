@@ -106,13 +106,14 @@ libtool -static -no_warning_for_no_symbols \
 # 5. Collect the public C headers of the umbrella: the C API of the core,
 #    components and vision tasks, without the C++ headers next to them
 #    (converters, test utilities, internal helpers) and the interactive
-#    segmenter that patch 0004 leaves out. They keep their layout below
+#    segmenter and mask tracker that patch 0004 leaves out. They keep their layout below
 #    mediapipe/tasks/c, and their includes of each other become relative so
 #    that they resolve inside a framework's Headers directory as well.
 rm -rf "$out_dir/Headers"
 find mediapipe/tasks/c/core mediapipe/tasks/c/components mediapipe/tasks/c/vision -name '*.h' \
   ! -name '*_converter.h' ! -name '*test*' ! -name '*_util.h' ! -name '*_internal.h' \
-  ! -name 'result_callback.h' ! -path '*/interactive_segmenter/*' | sort \
+  ! -name 'result_callback.h' ! -path '*/interactive_segmenter/*' \
+  ! -path '*/mask_tracker/*' | sort \
   | while read -r header; do
       relative="${header#mediapipe/tasks/c/}"
       mkdir -p "$out_dir/Headers/$(dirname "$relative")"

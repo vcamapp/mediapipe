@@ -9,8 +9,8 @@
 #   upstream's modules
 # - every file is compiled for arm64 only, as the x86_64 slice of the
 #   framework is a link-only stub
-# The interactive segmenter is left out like in the static library (patch
-# 0004).
+# The interactive segmenter and the mask tracker are left out like in the
+# static library (patch 0004).
 set -euo pipefail
 
 usage="usage: $0 <mediapipe-src-dir>"
@@ -21,7 +21,7 @@ out_dir="$root_dir/Sources/MediaPipeTasksVision"
 rm -rf "$out_dir"
 cd "$src_dir"
 find common core components vision -path '*/sources/*.swift' \
-  ! -path 'vision/interactive_segmenter/*' | sort | while read -r source; do
+  ! -path 'vision/interactive_segmenter/*' ! -path 'vision/mask_tracker/*' | sort | while read -r source; do
     relative=$(sed 's#/sources/#/#' <<< "$source")
     mkdir -p "$out_dir/$(dirname "$relative")"
     {

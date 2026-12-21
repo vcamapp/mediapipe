@@ -19,7 +19,6 @@ import CoreMedia
 import CoreVideo
 import Foundation
 import ImageIO
-import MediaPipeTasksVisionC
 
 #if canImport(UIKit)
   import UIKit
@@ -40,6 +39,12 @@ import MediaPipeTasksVisionC
   /// `UIImage.Orientation` on iOS).
   public typealias MPImageOrientation = CGImagePropertyOrientation
 #endif
+
+/// Pure-Swift pixel buffer representation extracted from an `MPImage` for domain-local C interop.
+package enum MPImageRawPixelData: Sendable {
+  case rgba([UInt8], width: Int, height: Int)
+  case float32([Float], width: Int, height: Int)
+}
 
 /// Underlying source representation of an `MPImage`.
 @frozen public enum MPImageSourceType: Int, Sendable, Equatable, Hashable, CaseIterable {
@@ -271,40 +276,34 @@ public final class MPImage: @unchecked Sendable {
     self.orientation = .up
   }
 
-  /// Creates a C `MpImagePtr` for this `MPImage`, invokes `body`, and guarantees `MpImageFree`
-  /// on scope exit.
-  package func withCImage<Result>(_ body: (MpImagePtr) throws -> Result) throws -> Result {
-    let cImage = try createCImage()
-    defer { MpImageFree(cImage) }
-    return try body(cImage)
-  }
-
-  private func createCImage() throws -> MpImagePtr {
+  /// Extracts contiguous RGBA or Float32 pixel data from this `MPImage` without invoking C/C++
+  /// runtime functions, so each domain framework can bridge to its own internal `MpImagePtr`.
+  package func rawPixelData() throws -> MPImageRawPixelData {
     switch storage {
     case .rgba(let bytes):
-      return try Self.createCImageFromRGBA(bytes: bytes, width: Int(width), height: Int(height))
+      return try Self.validateRGBA(bytes: bytes, width: Int(width), height: Int(height))
     case .float32(let floats):
-      return try Self.createCImageFromFloats(floats: floats, width: Int(width), height: Int(height))
+      return try Self.validateFloats(floats: floats, width: Int(width), height: Int(height))
     case .cgImage(let cgImage):
-      return try Self.createCImage(from: cgImage)
+      return try Self.extractRawPixelData(from: cgImage)
     #if canImport(UIKit)
       case .uiImage(let uiImage):
         guard let cgImage = uiImage.cgImage else {
           throw TasksError.invalidArgument("UIImage does not contain a convertible CGImage.")
         }
-        return try Self.createCImage(from: cgImage)
+        return try Self.extractRawPixelData(from: cgImage)
     #endif
     #if canImport(AppKit) && !targetEnvironment(macCatalyst)
       case .nsImage(_, let cgImage):
-        return try Self.createCImage(from: cgImage)
+        return try Self.extractRawPixelData(from: cgImage)
     #endif
     case .pixelBuffer(let pixelBuffer):
-      return try Self.createCImage(from: pixelBuffer)
+      return try Self.extractRawPixelData(from: pixelBuffer)
     case .sampleBuffer(let sampleBuffer):
       guard let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
         throw TasksError.invalidArgument("CMSampleBuffer does not contain a CVImageBuffer.")
       }
-      return try Self.createCImage(from: imageBuffer)
+      return try Self.extractRawPixelData(from: imageBuffer)
     }
   }
 
@@ -321,9 +320,9 @@ public final class MPImage: @unchecked Sendable {
     }
   }
 
-  private static func createCImageFromRGBA(
+  private static func validateRGBA(
     bytes: [UInt8], width: Int, height: Int
-  ) throws -> MpImagePtr {
+  ) throws -> MPImageRawPixelData {
     let (pixelCount, pixelOverflow) = width.multipliedReportingOverflow(by: height)
     let (expectedByteCount, byteOverflow) = pixelCount.multipliedReportingOverflow(by: 4)
     guard width > 0, height > 0, !pixelOverflow, !byteOverflow, bytes.count == expectedByteCount
@@ -332,45 +331,22 @@ public final class MPImage: @unchecked Sendable {
         "RGBA buffer byte count (\(bytes.count)) does not match width * height * 4 (\(expectedByteCount))."
       )
     }
-    var cImage: MpImagePtr?
-    try bytes.withUnsafeBufferPointer { buffer in
-      try MpStatus.check(defaultMessage: "Failed to create C MpImage from RGBA data.") { errorMsg in
-        MpImageCreateFromUint8Data(
-          kMpImageFormatSrgba, Int32(width), Int32(height), buffer.baseAddress,
-          Int32(buffer.count), &cImage, &errorMsg)
-      }
-    }
-    guard let validImage = cImage else {
-      throw TasksError.internalError("Failed to create C MpImage from RGBA data.")
-    }
-    return validImage
+    return .rgba(bytes, width: width, height: height)
   }
 
-  private static func createCImageFromFloats(
+  private static func validateFloats(
     floats: [Float], width: Int, height: Int
-  ) throws -> MpImagePtr {
+  ) throws -> MPImageRawPixelData {
     let (expectedCount, overflow) = width.multipliedReportingOverflow(by: height)
     guard width > 0, height > 0, !overflow, floats.count == expectedCount else {
       throw TasksError.invalidArgument(
         "Float32 buffer element count (\(floats.count)) does not match width * height (\(expectedCount))."
       )
     }
-    var cImage: MpImagePtr?
-    try floats.withUnsafeBufferPointer { buffer in
-      try MpStatus.check(defaultMessage: "Failed to create C MpImage from Float32 data.") {
-        errorMsg in
-        MpImageCreateFromFloatData(
-          kMpImageFormatVec32F1, Int32(width), Int32(height), buffer.baseAddress,
-          Int32(buffer.count), &cImage, &errorMsg)
-      }
-    }
-    guard let validImage = cImage else {
-      throw TasksError.internalError("Failed to create C MpImage from Float32 data.")
-    }
-    return validImage
+    return .float32(floats, width: width, height: height)
   }
 
-  private static func createCImage(from cgImage: CGImage) throws -> MpImagePtr {
+  private static func extractRawPixelData(from cgImage: CGImage) throws -> MPImageRawPixelData {
     let width = cgImage.width
     let height = cgImage.height
     let bytesPerRow = width * 4
@@ -400,23 +376,16 @@ public final class MPImage: @unchecked Sendable {
         throw TasksError.internalError("Failed to unpremultiply RGBA image data.")
       }
     }
-    return try createCImageFromRGBA(bytes: rgbaBytes, width: width, height: height)
+    return try validateRGBA(bytes: rgbaBytes, width: width, height: height)
   }
 
-  private static func createCImage(from pixelBuffer: CVPixelBuffer) throws -> MpImagePtr {
+  private static func extractRawPixelData(
+    from pixelBuffer: CVPixelBuffer
+  ) throws -> MPImageRawPixelData {
     let width = CVPixelBufferGetWidth(pixelBuffer)
     let height = CVPixelBufferGetHeight(pixelBuffer)
     let stride = CVPixelBufferGetBytesPerRow(pixelBuffer)
     let format = CVPixelBufferGetPixelFormatType(pixelBuffer)
-
-    // VCam: an IOSurface-backed BGRA buffer is handed to the graph as it is (see
-    // `MpImageCreateFromCVPixelBuffer`) instead of being copied into RGBA below.
-    if format == kCVPixelFormatType_32BGRA, CVPixelBufferGetIOSurface(pixelBuffer) != nil {
-      var cImage: MpImagePtr?
-      if MpImageCreateFromCVPixelBuffer(pixelBuffer, &cImage, nil) == kMpOk, let cImage {
-        return cImage
-      }
-    }
 
     guard CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly) == kCVReturnSuccess else {
       throw TasksError.internalError("Failed to lock CVPixelBuffer base address.")
@@ -446,7 +415,7 @@ public final class MPImage: @unchecked Sendable {
       guard convertError == kvImageNoError else {
         throw TasksError.internalError("Failed to convert BGRA CVPixelBuffer to RGBA.")
       }
-      return try createCImageFromRGBA(bytes: rgbaBytes, width: width, height: height)
+      return try validateRGBA(bytes: rgbaBytes, width: width, height: height)
 
     case kCVPixelFormatType_OneComponent32Float:
       var floats = [Float](repeating: 0.0, count: width * height)
@@ -462,7 +431,7 @@ public final class MPImage: @unchecked Sendable {
           }
         }
       }
-      return try createCImageFromFloats(floats: floats, width: width, height: height)
+      return try validateFloats(floats: floats, width: width, height: height)
 
     default:
       throw TasksError.invalidArgument(

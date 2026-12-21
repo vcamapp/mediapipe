@@ -1,8 +1,8 @@
 diff --git a/mediapipe/tasks/c/BUILD b/mediapipe/tasks/c/BUILD
-index f2979bd..8cf6c1e 100644
+index 34e980b..4f58ba7 100644
 --- a/mediapipe/tasks/c/BUILD
 +++ b/mediapipe/tasks/c/BUILD
-@@ -223,3 +223,44 @@ alias(
+@@ -282,3 +282,45 @@ alias(
      }),
      visibility = ["//visibility:public"],
  )
@@ -14,7 +14,8 @@ index f2979bd..8cf6c1e 100644
 +# transitive static libraries of this target into a single archive with
 +# libtool. The vision libraries are those of MEDIAPIPE_TASKS_C_VISION_DEPS,
 +# which cannot be filtered as it ends in a select(), without the interactive
-+# segmenter: it has no implementation upstream (header only).
++# segmenter and the mask tracker: they have no implementation upstream (header
++# only).
 +#   bazel build -c opt --config=darwin_arm64 --apple_generate_dsym=false \
 +#     //mediapipe/tasks/c:MediaPipeTasksVisionC_static
 +cc_library(

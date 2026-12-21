@@ -246,7 +246,9 @@ extension MpStatus {
   ) throws {
     defer {
       if let errorMessage {
-        MpErrorFree(errorMessage)
+        // Equivalent to `MpErrorFree`, avoiding a C-library link dependency in
+        // pure-Swift `MediaPipeTasksCommon`.
+        free(errorMessage)
       }
     }
     guard self == kMpOk else {
